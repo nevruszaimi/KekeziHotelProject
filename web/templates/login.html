@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign In or Register — Hotel SS KEKEZI</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <link rel="stylesheet" href="/static/css/login.css" />
+</head>
+<body>
+<header class="site-header">
+    <div class="container header-inner">
+        <a href="/" class="brand">Hotel SS KEKEZI</a>
+
+        <button
+                type="button"
+                class="menu-toggle"
+                id="nav-drawer-toggle"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="nav-drawer"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </div>
+</header>
+
+<div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
+
+<aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
+    <div class="nav-drawer-head">
+        <span class="nav-drawer-title">Hotel SS KEKEZI</span>
+        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+    </div>
+
+    <nav class="nav-drawer-links">
+        <a href="/">Home</a>
+        <a href="/rooms">Rooms</a>
+        <a href="/city">City &amp; Places</a>
+        {{if .LoggedIn}}
+        {{if .IsHost}}
+        <a href="/host">Dashboard</a>
+        {{else}}
+        <a href="/my-stay">My Reservation</a>
+        {{end}}
+        <form method="POST" action="/logout" class="drawer-logout-form">
+            <button type="submit">Logout</button>
+        </form>
+        {{else}}
+        <a href="/login">Login</a>
+        {{end}}
+    </nav>
+</aside>
+
+<main class="container auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="badge">Guest &amp; Property Access</span>
+            <h1>Welcome to Hotel SS KEKEZI</h1>
+            <p>Sign in to view your reservation details, or create a guest profile before booking your stay in Gjirokastër.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab active" data-tab="login">Sign In</button>
+            <button type="button" class="auth-tab" data-tab="register">Guest Registration</button>
+        </div>
+
+        {{if .Error}}
+        <div class="auth-alert error">{{.Error}}</div>
+        {{end}}
+
+        <form id="login-form" class="auth-form" method="POST" action="/login">
+            <input type="hidden" name="next" value="{{.Next}}" />
+
+            <div class="form-group">
+                <label for="login-email">Email Address</label>
+                <input type="email" id="login-email" name="email" placeholder="you@example.com" required autocomplete="email" />
+            </div>
+
+            <div class="form-group">
+                <label for="login-password">Password</label>
+                <input type="password" id="login-password" name="password" placeholder="Enter your password" required autocomplete="current-password" />
+            </div>
+
+            <button type="submit" class="btn-primary">Sign In</button>
+            <p class="auth-footnote">Property management uses the designated host account.</p>
+        </form>
+
+        <form id="register-form" class="auth-form" method="POST" action="/register" hidden>
+            <input type="hidden" name="next" value="{{.Next}}" />
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="reg-first-name">First Name</label>
+                    <input type="text" id="reg-first-name" name="first_name" placeholder="Arben" required autocomplete="given-name" />
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-last-name">Last Name</label>
+                    <input type="text" id="reg-last-name" name="last_name" placeholder="Hoxha" required autocomplete="family-name" />
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="reg-email">Email Address</label>
+                <input type="email" id="reg-email" name="email" placeholder="you@example.com" required autocomplete="email" />
+            </div>
+
+            <div class="form-group">
+                <label for="reg-phone">Phone Number</label>
+                <input type="tel" id="reg-phone" name="phone" placeholder="+355 69 000 0000" required autocomplete="tel" />
+            </div>
+
+            <div class="form-group">
+                <label for="reg-password">Create Password</label>
+                <input type="password" id="reg-password" name="password" placeholder="Minimum 8 characters" minlength="8" required autocomplete="new-password" />
+            </div>
+
+            <button type="submit" class="btn-primary">Create Guest Profile</button>
+            <p class="auth-footnote">Your profile saves your reservation summary, stay dates, and arrival details.</p>
+        </form>
+    </div>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <span>Hotel SS KEKEZI · Gjirokastër</span>
+        <span>Direct Stay &amp; Arrival Portal</span>
+    </div>
+</footer>
+
+<script src="/static/js/app.js"></script>
+<script src="/static/js/login.js"></script>
+</body>
+</html>

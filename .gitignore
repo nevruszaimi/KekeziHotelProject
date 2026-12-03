@@ -1,0 +1,33 @@
+# Go binaries and test/build outputs
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+bin/
+dist/
+tmp/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local database or volume data (if mounted locally)
+*.db
+*.sqlite
+*.sqlite3
+postgres-data/
+pgdata/
+
+# GoLand / JetBrains IDE settings
+.idea/
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~

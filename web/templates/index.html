@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hotel SS KEKEZI — Official Website</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+<header class="site-header">
+    <div class="container header-inner">
+        <a href="/" class="brand">Hotel SS KEKEZI</a>
+
+        <button
+                type="button"
+                class="menu-toggle"
+                id="nav-drawer-toggle"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="nav-drawer"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </div>
+</header>
+
+<div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
+
+<aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
+    <div class="nav-drawer-head">
+        <span class="nav-drawer-title">Hotel SS KEKEZI</span>
+        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+    </div>
+
+    <nav class="nav-drawer-links">
+        <a href="/" class="active">Home</a>
+        <a href="/rooms">Rooms</a>
+        <a href="/city">City &amp; Places</a>
+        {{if .LoggedIn}}
+        {{if .IsHost}}
+        <a href="/host">Dashboard</a>
+        {{else}}
+        <a href="/my-stay">My Reservation</a>
+        {{end}}
+        <form method="POST" action="/logout" class="drawer-logout-form">
+            <button type="submit">Logout</button>
+        </form>
+        {{else}}
+        <a href="/login">Login</a>
+        {{end}}
+    </nav>
+</aside>
+
+<section class="hotel-showcase" aria-label="Hotel SS KEKEZI Highlights">
+    <div class="showcase-stage" id="showcase-stage">
+        <article class="showcase-slide is-active" data-slide="0">
+            <div class="showcase-bg" style="background-image: url('/static/images/hotel-building.jpg');"></div>
+            <div class="showcase-overlay"></div>
+            <div class="container showcase-content">
+                <span class="showcase-kicker">01 · The Architecture</span>
+                <h1>Hotel SS KEKEZI</h1>
+                <p>
+                    Traditional Gjirokastër stone craftsmanship paired with quiet, thoughtfully maintained rooms overlooking the historic town.
+                </p>
+                <div class="hero-actions">
+                    <a href="/rooms" class="btn-showcase-primary">Explore Rooms</a>
+                    <a href="/city" class="btn-showcase-outline">Discover Gjirokastër</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="showcase-slide" data-slide="1">
+            <div class="showcase-bg" style="background-image: url('/static/images/hotel-service.jpg');"></div>
+            <div class="showcase-overlay"></div>
+            <div class="container showcase-content">
+                <span class="showcase-kicker">02 · Hospitality &amp; Comfort</span>
+                <h2>Personal Care &amp; Direct Stays</h2>
+                <p>
+                    Attentive local hosting, calm mornings, on-site parking support, and direct arrival guidance straight to our door.
+                </p>
+                <div class="hero-actions">
+                    <a href="/rooms" class="btn-showcase-primary">View Room Options</a>
+                    <a href="#hotel-map" class="btn-showcase-outline">Arrival &amp; Map</a>
+                </div>
+            </div>
+        </article>
+
+        <article class="showcase-slide" data-slide="2">
+            <div class="showcase-bg" style="background-image: url('/static/images/hotel-history.jpg');"></div>
+            <div class="showcase-overlay"></div>
+            <div class="container showcase-content">
+                <span class="showcase-kicker">03 · Heritage &amp; Setting</span>
+                <h2>Rooted in the Old Bazaar</h2>
+                <p>
+                    Steps from Rruga e Zejtareve and the cobbled streets of Gjirokastër, blending local heritage with modern ease.
+                </p>
+                <div class="hero-actions">
+                    <a href="/city" class="btn-showcase-primary">Explore Nearby Places</a>
+                    <a href="/rooms" class="btn-showcase-outline">Book Direct</a>
+                </div>
+            </div>
+        </article>
+    </div>
+
+    <button type="button" class="showcase-arrow prev" id="showcase-prev" aria-label="Previous slide">&#8592;</button>
+    <button type="button" class="showcase-arrow next" id="showcase-next" aria-label="Next slide">&#8594;</button>
+
+    <div class="container showcase-controls">
+        <div class="showcase-dots" role="tablist" aria-label="Hotel story chapters">
+            <button type="button" class="showcase-dot active" data-target="0" aria-label="The Building">
+                <span>Building</span>
+            </button>
+            <button type="button" class="showcase-dot" data-target="1" aria-label="The Service">
+                <span>Service</span>
+            </button>
+            <button type="button" class="showcase-dot" data-target="2" aria-label="The History">
+                <span>History</span>
+            </button>
+        </div>
+    </div>
+</section>
+<main class="container main-layout">
+    <section class="hotel-content">
+        <div class="panel">
+            <h2>About the Hotel</h2>
+            <p>
+                Set along Rruga e Zejtareve in Gjirokastër, Hotel SS KEKEZI offers calm, well-kept accommodations with warm traditional details, direct host support, and easy walking access to the historic center.
+            </p>
+        </div>
+
+        <div class="panel">
+            <h2>Key Amenities</h2>
+            <ul class="amenity-list">
+                <li>Private On-Site Parking</li>
+                <li>High-Speed Wi-Fi</li>
+                <li>Air Conditioning</li>
+                <li>24/7 Guest Assistance</li>
+            </ul>
+        </div>
+
+        <div class="panel">
+            <h2>Around Gjirokastër</h2>
+            <p>
+                Explore historic stone alleys, viewpoints, and traditional dining—with practical walking and driving tips on the <a href="/city">City &amp; Places</a> page.
+            </p>
+        </div>
+    </section>
+
+    <aside class="side-panel">
+        <div class="direction-box">
+            <div class="direction-header">
+                <span class="dot"></span>
+                <h2>Hotel Location &amp; Directions</h2>
+            </div>
+            <p class="direction-copy">
+                See where the hotel sits on the map, or launch guided directions when you are ready to head over.
+            </p>
+
+            <button type="button" id="get-directions-btn" class="btn-primary">
+                Get Direction to the Hotel
+            </button>
+
+            <div id="hotel-map" class="map-frame" data-mode="pin">
+                <div class="map-placeholder">
+                    <strong>Always-On Hotel Map</strong>
+                    <span>Pin centered on Hotel SS KEKEZI</span>
+                </div>
+            </div>
+
+            <div id="direction-panel" class="direction-status" hidden>
+                Guided route mode active. Custom path, visual turn checkpoints, and live GPS tracking will mount here.
+            </div>
+        </div>
+    </aside>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <span>Hotel SS KEKEZI · Gjirokastër</span>
+        <span>Official Direct Website</span>
+    </div>
+</footer>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
