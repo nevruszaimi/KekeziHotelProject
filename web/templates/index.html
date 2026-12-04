@@ -59,7 +59,13 @@
 <section class="hotel-showcase" aria-label="Hotel SS KEKEZI Highlights">
     <div class="showcase-stage" id="showcase-stage">
         <article class="showcase-slide is-active" data-slide="0">
-            <div class="showcase-bg" style="background-image: url('/static/images/hotel-building.jpg');"></div>
+            <div
+                    class="showcase-bg"
+                    style="
+                    --bg-desktop: url('/static/images/hotel-building.jpg');
+                    --bg-mobile: url('/static/images/hotel-building-portrait.jpg');
+                "
+            ></div>
             <div class="showcase-overlay"></div>
             <div class="container showcase-content">
                 <span class="showcase-kicker">01 · The Architecture</span>
@@ -75,7 +81,13 @@
         </article>
 
         <article class="showcase-slide" data-slide="1">
-            <div class="showcase-bg" style="background-image: url('/static/images/hotel-service.jpg');"></div>
+            <div
+                    class="showcase-bg"
+                    style="
+                    --bg-desktop: url('/static/images/hotel-service.jpg');
+                    --bg-mobile: url('/static/images/hotel-service-portrait.jpg');
+                "
+            ></div>
             <div class="showcase-overlay"></div>
             <div class="container showcase-content">
                 <span class="showcase-kicker">02 · Hospitality &amp; Comfort</span>
@@ -91,7 +103,13 @@
         </article>
 
         <article class="showcase-slide" data-slide="2">
-            <div class="showcase-bg" style="background-image: url('/static/images/hotel-history.jpg');"></div>
+            <div
+                    class="showcase-bg"
+                    style="
+                    --bg-desktop: url('/static/images/hotel-history.jpg');
+                    --bg-mobile: url('/static/images/hotel-history-portrait.jpg');
+                "
+            ></div>
             <div class="showcase-overlay"></div>
             <div class="container showcase-content">
                 <span class="showcase-kicker">03 · Heritage &amp; Setting</span>
@@ -111,13 +129,14 @@
     <button type="button" class="showcase-arrow next" id="showcase-next" aria-label="Next slide">&#8594;</button>
 
     <div class="container showcase-controls">
-    <div class="showcase-dots" role="tablist" aria-label="Hotel story chapters">
-        <button type="button" class="showcase-dot active" data-target="0" aria-label="Slide 1"></button>
-        <button type="button" class="showcase-dot" data-target="1" aria-label="Slide 2"></button>
-        <button type="button" class="showcase-dot" data-target="2" aria-label="Slide 3"></button>
+        <div class="showcase-dots" role="tablist" aria-label="Hotel story chapters">
+            <button type="button" class="showcase-dot active" data-target="0" aria-label="Slide 1"></button>
+            <button type="button" class="showcase-dot" data-target="1" aria-label="Slide 2"></button>
+            <button type="button" class="showcase-dot" data-target="2" aria-label="Slide 3"></button>
+        </div>
     </div>
-</div>
 </section>
+
 <main class="container main-layout">
     <section class="hotel-content">
         <div class="panel">

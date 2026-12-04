@@ -1,5 +1,8 @@
 .room-card {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -9,18 +12,34 @@
     border-color: var(--border-strong);
 }
 
+.room-media {
+    width: 100%;
+    height: 215px;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+}
+
+.room-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .room-header {
     display: flex;
-    align-items: baseline;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
     flex-wrap: wrap;
-    margin-bottom: 10px;
 }
 
 .room-header h2 {
-    margin-bottom: 0;
+    margin: 0;
     padding-bottom: 0;
+    flex: 1 1 220px;
 }
 
 .room-header h2::after {
@@ -28,28 +47,32 @@
 }
 
 .room-rate {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     color: var(--brand-walnut);
     background: var(--accent-brass-soft);
-    border: 1px solid rgba(166, 124, 67, 0.3);
-    padding: 4px 10px;
+    border: 1px solid rgba(166, 124, 67, 0.34);
+    padding: 5px 12px;
     border-radius: 999px;
+    white-space: nowrap;
+}
+
+.room-description {
+    margin: 0;
+    color: var(--ink-secondary);
 }
 
 .room-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 14px;
     padding-top: 14px;
     border-top: 1px solid var(--border-hairline);
 }
 
 .room-meta span {
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 500;
     color: var(--ink-primary);
     background: var(--bg-page);
@@ -58,24 +81,25 @@
     border-radius: var(--radius-sm);
 }
 
-.room-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-top: 16px;
-}
-
-.room-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.9rem;
+.room-meta .room-capacity-pill {
     font-weight: 600;
     color: var(--brand-walnut);
-    border-bottom: 1px solid var(--accent-brass);
-    padding-bottom: 2px;
+    background: var(--bg-subtle);
+    border-color: var(--border-strong);
+}
+
+.room-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 6px;
+}
+
+.room-actions .btn-outline,
+.room-actions .btn-primary {
+    width: 100%;
+    min-height: 42px;
 }
 
 .room-link::after {
@@ -88,8 +112,12 @@
     transform: translateX(3px);
 }
 
-.room-note {
-    font-size: 0.84rem;
-    font-weight: 500;
-    color: var(--ink-muted);
+@media (max-width: 600px) {
+    .room-media {
+        height: 185px;
+    }
+
+    .room-actions {
+        grid-template-columns: 1fr;
+    }
 }

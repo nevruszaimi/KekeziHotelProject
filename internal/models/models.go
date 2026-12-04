@@ -26,13 +26,32 @@ type Room struct {
 	ID          uint    `gorm:"primaryKey"`
 	Name        string  `gorm:"size:120;not null"`
 	Slug        string  `gorm:"size:120;uniqueIndex;not null"`
+	RoomNumber  string  `gorm:"size:30"`
 	Description string  `gorm:"type:text;not null"`
 	Capacity    int     `gorm:"not null"`
 	NightlyRate float64 `gorm:"type:numeric(10,2);not null"`
+	ICalURL     string  `gorm:"size:500"`
+	IsActive    bool    `gorm:"not null;default:true"`
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Images      []RoomImage         `gorm:"foreignKey:RoomID;constraint:OnDelete:CASCADE"`
+	Amenities   []RoomAmenity       `gorm:"foreignKey:RoomID;constraint:OnDelete:CASCADE"`
 	Bookings    []Booking           `gorm:"foreignKey:RoomID"`
 	Blocks      []AvailabilityBlock `gorm:"foreignKey:RoomID"`
+}
+
+type RoomImage struct {
+	ID        uint   `gorm:"primaryKey"`
+	RoomID    uint   `gorm:"index;not null"`
+	URL       string `gorm:"size:400;not null"`
+	Caption   string `gorm:"size:160"`
+	SortOrder int    `gorm:"not null;default:0"`
+}
+
+type RoomAmenity struct {
+	ID     uint   `gorm:"primaryKey"`
+	RoomID uint   `gorm:"index;not null"`
+	Label  string `gorm:"size:120;not null"`
 }
 
 type Booking struct {
@@ -78,7 +97,7 @@ type AvailabilityBlock struct {
 	StartDate   time.Time `gorm:"type:date;index;not null"`
 	EndDate     time.Time `gorm:"type:date;index;not null"`
 	Source      string    `gorm:"size:40;not null;default:booking_com"`
-	ExternalUID string    `gorm:"size:255;uniqueIndex"`
+	ExternalUID string    `gorm:"size:255;index"`
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Room        Room `gorm:"foreignKey:RoomID"`
