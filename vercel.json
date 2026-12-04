@@ -1,5 +1,5 @@
 {
   "framework": null,
-  "buildCommand": "GOOS=linux go build -o ./dist/preview ./cmd/preview && ./dist/preview && rm -f ./dist/preview",
+  "buildCommand": "curl -fsSL https://go.dev/dl/go1.27.1.linux-amd64.tar.gz -o /tmp/go.tgz && tar -C /tmp -xzf /tmp/go.tgz && /tmp/go/bin/go run ./cmd/preview",
   "outputDirectory": "dist"
 }
