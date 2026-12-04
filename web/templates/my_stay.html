@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Reservation — Hotel SS KEKEZI</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <link rel="stylesheet" href="/static/css/rooms.css" />
+</head>
+<body>
+<header class="site-header" id="site-header">
+    <div class="container header-inner">
+        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
+            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        </a>
+        <button type="button" class="menu-toggle" id="nav-drawer-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-drawer">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+
+<div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
+
+<aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
+    <div class="nav-drawer-head">
+        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
+            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        </a>
+        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+    </div>
+    <nav class="nav-drawer-links">
+        <a href="/">Home</a>
+        <a href="/rooms">Rooms</a>
+        <a href="/city">City &amp; Places</a>
+        {{if .LoggedIn}}
+        {{if .IsHost}}
+        <a href="/host">Dashboard</a>
+        {{else}}
+        <a href="/my-stay" class="active">My Reservation</a>
+        {{end}}
+        <form method="POST" action="/logout" class="drawer-logout-form">
+            <button type="submit">Logout</button>
+        </form>
+        {{else}}
+        <a href="/login">Login</a>
+        {{end}}
+    </nav>
+</aside>
+
+<main class="container main-layout">
+    <section class="hotel-content">
+        <div class="hero-card">
+            <span class="badge">Guest Reservations</span>
+            <h1>My Reservation</h1>
+            <p class="lead">Track your reservation requests and see whether the host has accepted or declined them.</p>
+        </div>
+
+        {{range .Items}}
+        <article class="panel room-card">
+            <div class="room-header">
+                <h2>{{if .Room.Name}}{{.Room.Name}}{{else}}Room #{{.Booking.RoomID}}{{end}}</h2>
+                <span class="room-rate" style="text-transform: capitalize;">{{.Booking.Status}}</span>
+            </div>
+            <div class="room-meta">
+                <span>Check-in: <strong>{{.CheckIn}}</strong></span>
+                <span>Check-out: <strong>{{.CheckOut}}</strong></span>
+                <span>Guests: <strong>{{.Booking.Guests}}</strong></span>
+                {{if .Booking.TicketToken}}<span>Token: <strong>{{.Booking.TicketToken}}</strong></span>{{end}}
+            </div>
+            <p class="room-description">
+                {{if eq .Booking.Status "accepted"}}
+                Your reservation has been accepted by the host.
+                {{else if eq .Booking.Status "declined"}}
+                This reservation request was declined by the host.
+                {{else if eq .Booking.Status "cancelled"}}
+                This reservation was cancelled.
+                {{else}}
+                Your reservation is currently pending host review.
+                {{end}}
+            </p>
+            {{if .Booking.TicketToken}}
+            <div class="room-actions">
+                <a href="/ticket/{{.Booking.TicketToken}}" class="btn-outline room-link">Open Ticket</a>
+            </div>
+            {{end}}
+        </article>
+        {{else}}
+        <article class="panel room-card">
+            <h2>No Reservations Yet</h2>
+            <p class="room-description">You haven't submitted any reservations yet.</p>
+            <div class="room-actions">
+                <a href="/rooms" class="btn-primary">Browse Rooms</a>
+            </div>
+        </article>
+        {{end}}
+    </section>
+</main>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>

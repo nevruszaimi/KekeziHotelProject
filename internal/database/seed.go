@@ -69,8 +69,15 @@ func SeedRooms(db *gorm.DB) error {
 
 	for i := range rooms {
 		err := db.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "slug"}},
-			DoNothing: true,
+			Columns: []clause.Column{{Name: "slug"}},
+			DoUpdates: clause.AssignmentColumns([]string{
+				"name",
+				"room_number",
+				"description",
+				"capacity",
+				"nightly_rate",
+				"is_active",
+			}),
 		}).Create(&rooms[i]).Error
 		if err != nil {
 			return fmt.Errorf("seed room %s: %w", rooms[i].Slug, err)

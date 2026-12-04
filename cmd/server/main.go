@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
@@ -16,6 +17,8 @@ import (
 	"KekeziHotelProject/internal/database"
 	"KekeziHotelProject/internal/ical"
 	"KekeziHotelProject/internal/models"
+
+	"gorm.io/gorm"
 )
 
 type NavPageData struct {
@@ -41,6 +44,27 @@ type HostPageData struct {
 	Rooms     []models.Room
 	Bookings  []models.Booking
 	Blocks    []models.AvailabilityBlock
+}
+
+type TicketPageData struct {
+	NavPageData
+	Token    string
+	Booking  models.Booking
+	Room     models.Room
+	CheckIn  string
+	CheckOut string
+}
+
+type MyStayItem struct {
+	Booking  models.Booking
+	Room     models.Room
+	CheckIn  string
+	CheckOut string
+}
+
+type MyStayPageData struct {
+	NavPageData
+	Items []MyStayItem
 }
 
 func renderTemplate(w http.ResponseWriter, r *http.Request, templateName string, data any, status int) {
@@ -84,99 +108,13 @@ func loadICalFeedsFromEnv() []ical.RoomFeed {
 	return feeds
 }
 
-func defaultCatalogRooms() []models.Room {
-	return []models.Room{
-		{
-			ID:          1,
-			Name:        "Standard Double Room",
-			Slug:        "standard-double-room",
-			Description: "A quiet, well-appointed double room featuring a plush double bed, private bathroom, air conditioning, and warm traditional finishes.",
-			Capacity:    2,
-			NightlyRate: 65.00,
-			Amenities: []models.RoomAmenity{
-				{Label: "Double Bed"},
-				{Label: "Private Bathroom"},
-				{Label: "Air Conditioning"},
-				{Label: "Free Wi-Fi"},
-			},
-		},
-		{
-			ID:          2,
-			Name:        "Superior Triple Room I",
-			Slug:        "superior-triple-room-1",
-			Description: "Generously proportioned upper-floor room configured for up to three guests with private bathroom, air conditioning, and Wi-Fi.",
-			Capacity:    3,
-			NightlyRate: 85.00,
-			Amenities: []models.RoomAmenity{
-				{Label: "Up to 3 Beds"},
-				{Label: "Private Bathroom"},
-				{Label: "Air Conditioning"},
-				{Label: "Free Wi-Fi"},
-			},
-		},
-		{
-			ID:          3,
-			Name:        "Superior Triple Room II",
-			Slug:        "superior-triple-room-2",
-			Description: "Bright, quiet triple accommodation for up to three guests with flexible sleeping arrangements, private bath, and climate control.",
-			Capacity:    3,
-			NightlyRate: 85.00,
-			Amenities: []models.RoomAmenity{
-				{Label: "Flexible Bedding"},
-				{Label: "Private Bathroom"},
-				{Label: "Air Conditioning"},
-				{Label: "Free Wi-Fi"},
-			},
-		},
-		{
-			ID:          4,
-			Name:        "Triple Room with City View",
-			Slug:        "triple-room-city-view",
-			Description: "Elevated room for up to three guests with views across the historic stone rooftops and valley hills.",
-			Capacity:    3,
-			NightlyRate: 95.00,
-			Amenities: []models.RoomAmenity{
-				{Label: "City View"},
-				{Label: "Private Bathroom"},
-				{Label: "Air Conditioning"},
-				{Label: "Free Wi-Fi"},
-			},
-		},
-		{
-			ID:          5,
-			Name:        "Economy Twin Room",
-			Slug:        "economy-twin-room",
-			Description: "Practical twin room with two separate beds for two guests, private bathroom, air conditioning, and Wi-Fi.",
-			Capacity:    2,
-			NightlyRate: 55.00,
-			Amenities: []models.RoomAmenity{
-				{Label: "Two Twin Beds"},
-				{Label: "Private Bathroom"},
-				{Label: "Air Conditioning"},
-				{Label: "Free Wi-Fi"},
-			},
-		},
-		{
-			ID:          6,
-			Name:        "Family Suite",
-			Slug:        "family-suite",
-			Description: "Spacious multi-bed suite accommodating up to five guests with generous living space, private bathroom, and climate control.",
-			Capacity:    5,
-			NightlyRate: 120.00,
-			Amenities: []models.RoomAmenity{
-				{Label: "Living Space"},
-				{Label: "Private Bathroom"},
-				{Label: "Air Conditioning"},
-				{Label: "Free Wi-Fi"},
-			},
-		},
-	}
-}
-
 func main() {
 	db, err := database.Connect()
 	if err != nil {
 		log.Fatalf("database init failed: %v", err)
+	}
+	if err := database.SeedRooms(db); err != nil {
+		log.Fatalf("seed rooms failed: %v", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -344,6 +282,120 @@ func main() {
 			return
 		}
 		if err := bookingSvc.DeleteBlock(uint(blockID64)); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/host", http.StatusSeeOther)
+	}))
+
+	mux.HandleFunc("GET /ticket/{token}", func(w http.ResponseWriter, r *http.Request) {
+		token := strings.TrimSpace(r.PathValue("token"))
+		b, rm, err := bookingSvc.GetBookingByTicketToken(token)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				http.NotFound(w, r)
+				return
+			}
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		renderTemplate(w, r, "ticket.html", TicketPageData{
+			NavPageData: buildNavData(r),
+			Token:       b.TicketToken,
+			Booking:     *b,
+			Room:        *rm,
+			CheckIn:     b.CheckIn.Format("2006-01-02"),
+			CheckOut:    b.CheckOut.Format("2006-01-02"),
+		}, http.StatusOK)
+	})
+
+	mux.HandleFunc("GET /my-stay", func(w http.ResponseWriter, r *http.Request) {
+		sess, ok := authMgr.ReadSession(r)
+		if !ok {
+			http.Redirect(w, r, "/login?next=/my-stay", http.StatusSeeOther)
+			return
+		}
+
+		bookings, err := bookingSvc.ListBookingsByUserID(sess.UserID)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		rooms, err := bookingSvc.ListRooms()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		roomByID := make(map[uint]models.Room, len(rooms))
+		for _, rm := range rooms {
+			roomByID[rm.ID] = rm
+		}
+		for _, fb := range booking.DefaultCatalogRooms() {
+			if _, exists := roomByID[fb.ID]; !exists {
+				roomByID[fb.ID] = fb
+			}
+		}
+
+		items := make([]MyStayItem, 0, len(bookings))
+		for _, bk := range bookings {
+			items = append(items, MyStayItem{
+				Booking:  bk,
+				Room:     roomByID[bk.RoomID],
+				CheckIn:  bk.CheckIn.Format("2006-01-02"),
+				CheckOut: bk.CheckOut.Format("2006-01-02"),
+			})
+		}
+
+		renderTemplate(w, r, "my_stay.html", MyStayPageData{
+			NavPageData: buildNavData(r),
+			Items:       items,
+		}, http.StatusOK)
+	})
+
+	parseBookingID := func(r *http.Request) (uint, bool) {
+		id64, err := strconv.ParseUint(r.PathValue("id"), 10, 64)
+		if err != nil || id64 == 0 {
+			return 0, false
+		}
+		return uint(id64), true
+	}
+
+	mux.HandleFunc("POST /host/bookings/{id}/accept", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := parseBookingID(r)
+		if !ok {
+			http.Error(w, "Invalid booking ID", http.StatusBadRequest)
+			return
+		}
+		if err := bookingSvc.UpdateBookingStatus(id, "accepted"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/host", http.StatusSeeOther)
+	}))
+
+	mux.HandleFunc("POST /host/bookings/{id}/decline", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := parseBookingID(r)
+		if !ok {
+			http.Error(w, "Invalid booking ID", http.StatusBadRequest)
+			return
+		}
+		if err := bookingSvc.UpdateBookingStatus(id, "declined"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/host", http.StatusSeeOther)
+	}))
+
+	mux.HandleFunc("POST /host/bookings/{id}/cancel", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		id, ok := parseBookingID(r)
+		if !ok {
+			http.Error(w, "Invalid booking ID", http.StatusBadRequest)
+			return
+		}
+		if err := bookingSvc.UpdateBookingStatus(id, "cancelled"); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

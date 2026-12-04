@@ -102,6 +102,37 @@
             </div>
         </div>
 
+        <div class="stats-grid">
+            <button type="button" class="panel stat-card host-action-card" id="open-booked-dates-card" style="text-align:left;cursor:pointer;">
+                <span class="stat-label">Active &amp; Confirmed</span>
+                <strong class="stat-value">Booked Dates</strong>
+                <span class="empty-note" id="booked-dates-count-label">View booked stays and cancel reservations.</span>
+            </button>
+
+            <button type="button" class="panel stat-card host-action-card" id="open-pending-bookings-card" style="text-align:left;cursor:pointer;">
+                <span class="stat-label">Awaiting Decision</span>
+                <strong class="stat-value">Pending Booking</strong>
+                <span class="empty-note" id="pending-bookings-count-label">Review requests to accept or decline.</span>
+            </button>
+        </div>
+
+        <div id="host-bookings-source" hidden>
+            {{range .Bookings}}
+            <div
+                    class="js-host-booking-item"
+                    data-id="{{.ID}}"
+                    data-room-id="{{.RoomID}}"
+                    data-room-name="{{.Room.Name}}"
+                    data-guest-name="{{.User.FullName}}"
+                    data-ticket-token="{{.TicketToken}}"
+                    data-check-in="{{.CheckIn.Format "2006-01-02"}}"
+            data-check-out="{{.CheckOut.Format "2006-01-02"}}"
+            data-guests="{{.Guests}}"
+            data-status="{{.Status}}"
+            ></div>
+        {{end}}
+        </div>
+
         <div class="panel">
             <div class="panel-top">
                 <h2>Booked Dates (Direct Stays)</h2>
@@ -215,6 +246,49 @@
         </div>
     </aside>
 </main>
+
+<div class="booking-modal-backdrop" id="host-popup-backdrop" hidden></div>
+
+<div class="booking-modal" id="host-list-modal" role="dialog" aria-modal="true" aria-labelledby="host-list-title" hidden>
+    <div class="booking-modal-head">
+        <div>
+            <span class="badge" id="host-list-badge">Reservations</span>
+            <h2 id="host-list-title">Bookings</h2>
+        </div>
+        <button type="button" class="booking-modal-close" id="host-list-close" aria-label="Close popup">&times;</button>
+    </div>
+    <div id="host-list-body" class="booking-form"></div>
+</div>
+
+<div class="booking-modal" id="host-cancel-confirm-1" role="dialog" aria-modal="true" aria-labelledby="cancel-step1-title" hidden>
+    <div class="booking-modal-head">
+        <div>
+            <span class="badge">Cancel Reservation &middot; Confirmation 1 of 2</span>
+            <h2 id="cancel-step1-title">Cancel this reservation?</h2>
+            <p class="booking-modal-subtitle" id="cancel-step1-meta"></p>
+        </div>
+        <button type="button" class="booking-modal-close" id="cancel-step1-close" aria-label="Close popup">&times;</button>
+    </div>
+    <div class="booking-modal-actions">
+        <button type="button" class="btn-outline" id="cancel-step1-keep">Keep Reservation</button>
+        <button type="button" class="btn-primary" id="cancel-step1-next">Yes, Continue</button>
+    </div>
+</div>
+
+<div class="booking-modal" id="host-cancel-confirm-2" role="dialog" aria-modal="true" aria-labelledby="cancel-step2-title" hidden>
+    <div class="booking-modal-head">
+        <div>
+            <span class="badge">Final Confirmation &middot; Confirmation 2 of 2</span>
+            <h2 id="cancel-step2-title">Are you sure you want to cancel?</h2>
+            <p class="booking-modal-subtitle" id="cancel-step2-meta"></p>
+        </div>
+        <button type="button" class="booking-modal-close" id="cancel-step2-close" aria-label="Close popup">&times;</button>
+    </div>
+    <form method="POST" id="host-cancel-final-form" class="booking-modal-actions">
+        <button type="button" class="btn-outline" id="cancel-step2-back">Go Back</button>
+        <button type="submit" class="btn-primary">Confirm Cancellation</button>
+    </form>
+</div>
 
 <footer class="site-footer">
     <div class="container footer-inner">

@@ -35,7 +35,8 @@
     <div class="nav-drawer-head">
         <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
             <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
-        </a>        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+        </a>
+        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
     </div>
 
     <nav class="nav-drawer-links">
@@ -71,185 +72,43 @@
             </div>
         </div>
 
+        {{range .Rooms}}
         <article class="panel room-card">
             <div class="room-header">
-                <h2>Standard Double Room</h2>
-                <span class="room-rate">&euro;65.00 / night</span>
+                <h2>{{.Name}}</h2>
+                <span class="room-rate">&euro;{{printf "%.2f" .NightlyRate}} / night</span>
             </div>
             <p class="room-description">
-                A quiet, well-appointed double room featuring a plush double bed, private bathroom, air conditioning, and warm traditional finishes.
+                {{.Description}}
             </p>
             <div class="room-meta">
-                <span class="room-capacity-pill">1–2 Guests</span>
-                <span>Double Bed</span>
+                <span class="room-capacity-pill">1&ndash;{{.Capacity}} Guests</span>
+                {{if .RoomNumber}}<span>Room {{.RoomNumber}}</span>{{end}}
                 <span>Private Bathroom</span>
                 <span>Air Conditioning</span>
                 <span>Free Wi-Fi</span>
             </div>
             <div class="room-actions">
-                <a href="/rooms/standard-double-room" class="btn-outline room-link">Check the room</a>
+                <a href="/rooms/{{.Slug}}" class="btn-outline room-link">Check the room</a>
                 <button
                         type="button"
                         class="btn-primary js-open-booking"
-                        data-room-id="1"
-                        data-room-slug="standard-double-room"
-                        data-room-name="Standard Double Room"
-                        data-room-capacity="2"
+                        data-room-id="{{.ID}}"
+                        data-room-slug="{{.Slug}}"
+                        data-room-name="{{.Name}}"
+                        data-room-capacity="{{.Capacity}}"
+                        data-room-rate="{{printf "%.2f" .NightlyRate}}"
                 >
-                    Book the room
+                Book the room
                 </button>
             </div>
         </article>
-
+        {{else}}
         <article class="panel room-card">
-            <div class="room-header">
-                <h2>Superior Triple Room I</h2>
-                <span class="room-rate">&euro;85.00 / night</span>
-            </div>
-            <p class="room-description">
-                Generously proportioned upper-floor room configured for up to three guests with private bathroom, air conditioning, and Wi-Fi.
-            </p>
-            <div class="room-meta">
-                <span class="room-capacity-pill">1–3 Guests</span>
-                <span>Up to 3 Beds</span>
-                <span>Private Bathroom</span>
-                <span>Air Conditioning</span>
-                <span>Free Wi-Fi</span>
-            </div>
-            <div class="room-actions">
-                <a href="/rooms/superior-triple-room-1" class="btn-outline room-link">Check the room</a>
-                <button
-                        type="button"
-                        class="btn-primary js-open-booking"
-                        data-room-id="2"
-                        data-room-slug="superior-triple-room-1"
-                        data-room-name="Superior Triple Room I"
-                        data-room-capacity="3"
-                >
-                    Book the room
-                </button>
-            </div>
+            <h2>No Rooms Available</h2>
+            <p class="room-description">No active rooms are currently listed in the catalog.</p>
         </article>
-
-        <article class="panel room-card">
-            <div class="room-header">
-                <h2>Superior Triple Room II</h2>
-                <span class="room-rate">&euro;85.00 / night</span>
-            </div>
-            <p class="room-description">
-                Bright, quiet triple accommodation for up to three guests with flexible sleeping arrangements, private bath, and climate control.
-            </p>
-            <div class="room-meta">
-                <span class="room-capacity-pill">1–3 Guests</span>
-                <span>Flexible Bedding</span>
-                <span>Private Bathroom</span>
-                <span>Air Conditioning</span>
-                <span>Free Wi-Fi</span>
-            </div>
-            <div class="room-actions">
-                <a href="/rooms/superior-triple-room-2" class="btn-outline room-link">Check the room</a>
-                <button
-                        type="button"
-                        class="btn-primary js-open-booking"
-                        data-room-id="3"
-                        data-room-slug="superior-triple-room-2"
-                        data-room-name="Superior Triple Room II"
-                        data-room-capacity="3"
-                >
-                    Book the room
-                </button>
-            </div>
-        </article>
-
-        <article class="panel room-card">
-            <div class="room-header">
-                <h2>Triple Room with City View</h2>
-                <span class="room-rate">&euro;95.00 / night</span>
-            </div>
-            <p class="room-description">
-                Elevated room for up to three guests with views across the historic stone rooftops and valley hills.
-            </p>
-            <div class="room-meta">
-                <span class="room-capacity-pill">1–3 Guests</span>
-                <span>City View</span>
-                <span>Private Bathroom</span>
-                <span>Air Conditioning</span>
-                <span>Free Wi-Fi</span>
-            </div>
-            <div class="room-actions">
-                <a href="/rooms/triple-room-city-view" class="btn-outline room-link">Check the room</a>
-                <button
-                        type="button"
-                        class="btn-primary js-open-booking"
-                        data-room-id="4"
-                        data-room-slug="triple-room-city-view"
-                        data-room-name="Triple Room with City View"
-                        data-room-capacity="3"
-                >
-                    Book the room
-                </button>
-            </div>
-        </article>
-
-        <article class="panel room-card">
-            <div class="room-header">
-                <h2>Economy Twin Room</h2>
-                <span class="room-rate">&euro;55.00 / night</span>
-            </div>
-            <p class="room-description">
-                Practical twin room with two separate beds for two guests, private bathroom, air conditioning, and Wi-Fi.
-            </p>
-            <div class="room-meta">
-                <span class="room-capacity-pill">1–2 Guests</span>
-                <span>Two Twin Beds</span>
-                <span>Private Bathroom</span>
-                <span>Air Conditioning</span>
-                <span>Free Wi-Fi</span>
-            </div>
-            <div class="room-actions">
-                <a href="/rooms/economy-twin-room" class="btn-outline room-link">Check the room</a>
-                <button
-                        type="button"
-                        class="btn-primary js-open-booking"
-                        data-room-id="5"
-                        data-room-slug="economy-twin-room"
-                        data-room-name="Economy Twin Room"
-                        data-room-capacity="2"
-                >
-                    Book the room
-                </button>
-            </div>
-        </article>
-
-        <article class="panel room-card">
-            <div class="room-header">
-                <h2>Family Suite</h2>
-                <span class="room-rate">&euro;120.00 / night</span>
-            </div>
-            <p class="room-description">
-                Spacious multi-bed suite accommodating up to five guests with generous living space, private bathroom, and climate control.
-            </p>
-            <div class="room-meta">
-                <span class="room-capacity-pill">1–5 Guests</span>
-                <span>Living Space</span>
-                <span>Private Bathroom</span>
-                <span>Air Conditioning</span>
-                <span>Free Wi-Fi</span>
-            </div>
-            <div class="room-actions">
-                <a href="/rooms/family-suite" class="btn-outline room-link">Check the room</a>
-                <button
-                        type="button"
-                        class="btn-primary js-open-booking"
-                        data-room-id="6"
-                        data-room-slug="family-suite"
-                        data-room-name="Family Suite"
-                        data-room-capacity="5"
-                >
-                    Book the room
-                </button>
-            </div>
-        </article>
+        {{end}}
     </section>
 
     <aside class="side-panel">
@@ -324,11 +183,11 @@
         <div class="booking-summary-bar">
             <div>
                 <small>Check-in</small>
-                <strong id="summary-checkin">—</strong>
+                <strong id="summary-checkin">&mdash;</strong>
             </div>
             <div>
                 <small>Check-out</small>
-                <strong id="summary-checkout">—</strong>
+                <strong id="summary-checkout">&mdash;</strong>
             </div>
             <div>
                 <small>Nights &amp; Est. Total</small>

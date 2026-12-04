@@ -131,3 +131,27 @@ func (s *Service) CreateTicket(in CreateTicketInput) (*models.Booking, string, e
 
 	return &created, token, nil
 }
+
+func (s *Service) GetBookingByTicketToken(token string) (*models.Booking, *models.Room, error) {
+	cleaned := strings.TrimSpace(token)
+	if cleaned == "" {
+		return nil, nil, errors.New("ticket token is required")
+	}
+
+	var b models.Booking
+	if err := s.db.Where("ticket_token = ?", cleaned).First(&b).Error; err != nil {
+		return nil, nil, err
+	}
+
+	var rm models.Room
+	if err := s.db.First(&rm, b.RoomID).Error; err != nil {
+		for _, fallback := range DefaultCatalogRooms() {
+			if fallback.ID == b.RoomID {
+				rm = fallback
+				break
+			}
+		}
+	}
+
+	return &b, &rm, nil
+}

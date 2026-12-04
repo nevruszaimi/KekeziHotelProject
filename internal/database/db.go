@@ -95,38 +95,8 @@ func seedDefaultData(db *gorm.DB) error {
 		}
 	}
 
-	var roomCount int64
-	if err := db.Model(&models.Room{}).Count(&roomCount).Error; err != nil {
-		return err
-	}
-
-	if roomCount == 0 {
-		rooms := []models.Room{
-			{
-				Name:        "Standard Double Room",
-				Slug:        "standard-double",
-				Description: "Comfortable room for couples or solo travelers with climate control, Wi-Fi, and private bath.",
-				Capacity:    2,
-				NightlyRate: 65.00,
-			},
-			{
-				Name:        "Deluxe View Room",
-				Slug:        "deluxe-view",
-				Description: "Spacious room with balcony seating, work desk, and upgraded views.",
-				Capacity:    2,
-				NightlyRate: 85.00,
-			},
-			{
-				Name:        "Family Suite",
-				Slug:        "family-suite",
-				Description: "Larger suite layout with separate sleeping area and lounge seating for up to four guests.",
-				Capacity:    4,
-				NightlyRate: 115.00,
-			},
-		}
-		if err := db.Create(&rooms).Error; err != nil {
-			return err
-		}
+	if err := SeedRooms(db); err != nil {
+		return fmt.Errorf("seed rooms: %w", err)
 	}
 
 	return nil

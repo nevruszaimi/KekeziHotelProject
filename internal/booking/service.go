@@ -311,6 +311,37 @@ func (s *Service) normalizeDate(t time.Time) time.Time {
 	return time.Date(inLoc.Year(), inLoc.Month(), inLoc.Day(), 0, 0, 0, 0, s.location)
 }
 
+func (s *Service) UpdateBookingStatus(bookingID uint, nextStatus string) error {
+	status := strings.ToLower(strings.TrimSpace(nextStatus))
+	switch status {
+	case "accepted", "declined", "cancelled", "pending":
+	default:
+		return errors.New("invalid booking status")
+	}
+
+	res := s.db.Model(&models.Booking{}).
+		Where("id = ?", bookingID).
+		Update("status", status)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (s *Service) ListBookingsByUserID(userID uint) ([]models.Booking, error) {
+	var bookings []models.Booking
+	if err := s.db.
+		Where("user_id = ?", userID).
+		Order("created_at DESC, id DESC").
+		Find(&bookings).Error; err != nil {
+		return nil, err
+	}
+	return bookings, nil
+}
+
 func generateTicketToken() (string, error) {
 	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {

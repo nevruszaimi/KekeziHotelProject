@@ -175,6 +175,184 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     (() => {
+        const bookedCard = document.getElementById("open-booked-dates-card");
+        const pendingCard = document.getElementById("open-pending-bookings-card");
+        if (!bookedCard || !pendingCard) return;
+
+        const bookings = Array.from(document.querySelectorAll("#host-bookings-source .js-host-booking-item")).map((el) => ({
+            id: Number(el.dataset.id),
+            room_id: Number(el.dataset.roomId),
+            room_name: el.dataset.roomName || "",
+            guest_name: el.dataset.guestName || "",
+            ticket_token: el.dataset.ticketToken || "",
+            check_in: el.dataset.checkIn || "",
+            check_out: el.dataset.checkOut || "",
+            guests: Number(el.dataset.guests) || 1,
+            status: el.dataset.status || "",
+        }));
+
+        const popupBackdrop = document.getElementById("host-popup-backdrop");
+        const listModal = document.getElementById("host-list-modal");
+        const listBadge = document.getElementById("host-list-badge");
+        const listTitle = document.getElementById("host-list-title");
+        const listBody = document.getElementById("host-list-body");
+        const listClose = document.getElementById("host-list-close");
+
+        const step1Modal = document.getElementById("host-cancel-confirm-1");
+        const step1Meta = document.getElementById("cancel-step1-meta");
+        const step1Close = document.getElementById("cancel-step1-close");
+        const step1Keep = document.getElementById("cancel-step1-keep");
+        const step1Next = document.getElementById("cancel-step1-next");
+
+        const step2Modal = document.getElementById("host-cancel-confirm-2");
+        const step2Meta = document.getElementById("cancel-step2-meta");
+        const step2Close = document.getElementById("cancel-step2-close");
+        const step2Back = document.getElementById("cancel-step2-back");
+        const finalForm = document.getElementById("host-cancel-final-form");
+
+        const bookedStatuses = new Set(["booked", "accepted", "confirmed"]);
+        const bookedBookings = bookings.filter((b) => bookedStatuses.has(String(b.status || "").toLowerCase()));
+        const pendingBookings = bookings.filter((b) => String(b.status || "").toLowerCase() === "pending");
+
+        const bookedCountEl = document.getElementById("booked-dates-count-label");
+        const pendingCountEl = document.getElementById("pending-bookings-count-label");
+        if (bookedCountEl) {
+            bookedCountEl.textContent = `${bookedBookings.length} active booking(s) — click to inspect or cancel.`;
+        }
+        if (pendingCountEl) {
+            pendingCountEl.textContent = `${pendingBookings.length} request(s) — click to accept or decline.`;
+        }
+
+        let selectedBookingForCancel = null;
+        let lastListMode = "booked";
+
+        function closeHostPopups() {
+            if (listModal) listModal.hidden = true;
+            if (step1Modal) step1Modal.hidden = true;
+            if (step2Modal) step2Modal.hidden = true;
+            if (popupBackdrop) popupBackdrop.hidden = true;
+            selectedBookingForCancel = null;
+        }
+
+        function escapeText(val) {
+            return String(val ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function openBookingsPopup(mode) {
+            lastListMode = mode;
+            const isBooked = mode === "booked";
+            const items = isBooked ? bookedBookings : pendingBookings;
+
+            if (listBadge) listBadge.textContent = isBooked ? "Booked Dates" : "Pending Booking";
+            if (listTitle) listTitle.textContent = isBooked ? "Booked Reservations" : "Pending Reservation Requests";
+
+            if (!items.length) {
+                listBody.innerHTML = `<p class="empty-note">No ${isBooked ? "booked" : "pending"} reservations to show.</p>`;
+            } else {
+                listBody.innerHTML = items
+                    .map((b) => {
+                        const roomName = escapeText(b.room_name || `Room #${b.room_id}`);
+                        const guestName = escapeText(b.guest_name || "Guest");
+                        const checkIn = escapeText(b.check_in);
+                        const checkOut = escapeText(b.check_out);
+                        const guests = Number(b.guests) || 1;
+                        const status = escapeText(b.status);
+                        const token = b.ticket_token ? escapeText(b.ticket_token) : "";
+
+                        const actionsHtml = isBooked
+                            ? `<div class="booking-modal-actions">
+                                   <button type="button" class="btn-outline js-request-cancel" data-booking-id="${Number(b.id)}">Cancel Reservation</button>
+                               </div>`
+                            : `<div class="booking-modal-actions">
+                                   <form method="POST" action="/host/bookings/${Number(b.id)}/accept" class="inline-form">
+                                       <button type="submit" class="btn-primary">Accept</button>
+                                   </form>
+                                   <form method="POST" action="/host/bookings/${Number(b.id)}/decline" class="inline-form">
+                                       <button type="submit" class="btn-outline">Decline</button>
+                                   </form>
+                               </div>`;
+
+                        return `
+                            <article class="panel room-card">
+                                <div class="room-header">
+                                    <h3>${roomName}</h3>
+                                    <span class="room-rate">${status}</span>
+                                </div>
+                                <div class="room-meta">
+                                    <span>Guest: <strong>${guestName}</strong></span>
+                                    <span>Check-in: <strong>${checkIn}</strong></span>
+                                    <span>Check-out: <strong>${checkOut}</strong></span>
+                                    <span>Guests: <strong>${guests}</strong></span>
+                                    ${token ? `<span>Token: <a href="/ticket/${encodeURIComponent(b.ticket_token)}">${token}</a></span>` : ""}
+                                </div>
+                                ${actionsHtml}
+                            </article>
+                        `;
+                    })
+                    .join("");
+            }
+
+            if (step1Modal) step1Modal.hidden = true;
+            if (step2Modal) step2Modal.hidden = true;
+            if (listModal) listModal.hidden = false;
+            if (popupBackdrop) popupBackdrop.hidden = false;
+        }
+
+        bookedCard.addEventListener("click", () => openBookingsPopup("booked"));
+        pendingCard.addEventListener("click", () => openBookingsPopup("pending"));
+
+        listBody?.addEventListener("click", (event) => {
+            const btn = event.target.closest(".js-request-cancel");
+            if (!btn) return;
+            const id = Number(btn.dataset.bookingId);
+            const target = bookedBookings.find((item) => Number(item.id) === id);
+            if (!target) return;
+
+            selectedBookingForCancel = target;
+            const summary = `${target.room_name || `Room #${target.room_id}`} (${target.check_in} to ${target.check_out})`;
+            if (step1Meta) {
+                step1Meta.textContent = `First confirmation: cancel ${summary}?`;
+            }
+            if (step2Meta) {
+                step2Meta.textContent = `Second & final confirmation: cancel ${summary}? This action will mark the reservation as cancelled.`;
+            }
+            if (finalForm) {
+                finalForm.action = `/host/bookings/${Number(target.id)}/cancel`;
+            }
+
+            if (listModal) listModal.hidden = true;
+            if (step2Modal) step2Modal.hidden = true;
+            if (step1Modal) step1Modal.hidden = false;
+        });
+
+        step1Next?.addEventListener("click", () => {
+            if (!selectedBookingForCancel) return;
+            if (step1Modal) step1Modal.hidden = true;
+            if (step2Modal) step2Modal.hidden = false;
+        });
+
+        step1Keep?.addEventListener("click", () => openBookingsPopup(lastListMode));
+        step2Back?.addEventListener("click", () => {
+            if (step2Modal) step2Modal.hidden = true;
+            if (step1Modal) step1Modal.hidden = false;
+        });
+
+        [listClose, step1Close, step2Close, popupBackdrop].forEach((el) => {
+            el?.addEventListener("click", closeHostPopups);
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                closeHostPopups();
+            }
+        });
+    })();
+
+    (() => {
         const modal = document.getElementById("booking-modal");
         const backdrop = document.getElementById("booking-modal-backdrop");
         if (!modal || !backdrop) return;
@@ -223,8 +401,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (!r.start_date || !r.end_date) continue;
                 const cur = parseISO(r.start_date);
                 const end = parseISO(r.end_date);
-                // For reservations, check_out day itself is typically available for next check-in;
-                // for manual/iCal blocks, treat start_date..end_date inclusively or up to end.
                 const stop = r.reason === "reserved" ? end : new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
                 let guard = 0;
                 while (cur < stop && guard < 730) {
@@ -289,7 +465,6 @@ document.addEventListener("DOMContentLoaded", () => {
             const firstOfMonth = new Date(viewYear, viewMonth, 1);
             calLabel.textContent = firstOfMonth.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
-            // Monday = 0 .. Sunday = 6
             const startOffset = (firstOfMonth.getDay() + 6) % 7;
             const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
             const todayISO = toISO(new Date());
@@ -351,13 +526,21 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
+        function parseRate(value) {
+            if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+            if (value == null) return 0;
+            const normalized = String(value).trim().replace(",", ".").replace(/[^0-9.]/g, "");
+            const parsed = parseFloat(normalized);
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+
         async function openBookingModal(triggerEl) {
             currentRoom = {
                 id: triggerEl.dataset.roomId || "",
                 slug: triggerEl.dataset.roomSlug || "",
                 name: triggerEl.dataset.roomName || "Room",
                 capacity: parseInt(triggerEl.dataset.roomCapacity || "1", 10) || 1,
-                rate: parseFloat(triggerEl.dataset.roomRate || "0") || 0,
+                rate: parseRate(triggerEl.dataset.roomRate),
             };
 
             idInput.value = currentRoom.id;
@@ -384,20 +567,23 @@ document.addEventListener("DOMContentLoaded", () => {
                     const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoom.slug)}/availability`);
                     if (res.ok) {
                         const data = await res.json();
-                        if (data.capacity) {
-                            currentRoom.capacity = data.capacity;
-                            populateGuests(data.capacity);
+                        const apiCap = parseInt(data.capacity ?? data.Capacity ?? "", 10);
+                        if (apiCap > 0) {
+                            currentRoom.capacity = apiCap;
+                            populateGuests(currentRoom.capacity);
                         }
-                        if (typeof data.nightly_rate === "number" && data.nightly_rate > 0) {
-                            currentRoom.rate = data.nightly_rate;
+
+                        const apiRate = parseRate(data.nightly_rate ?? data.NightlyRate ?? data.rate);
+                        if (apiRate > 0) {
+                            currentRoom.rate = apiRate;
                             metaEl.textContent = `Up to ${currentRoom.capacity} ${currentRoom.capacity === 1 ? "guest" : "guests"} · €${currentRoom.rate.toFixed(2)} / night`;
+                            updateSummary();
                         }
+
                         unavailableSet = expandRangesToSet(data.unavailable);
                         renderCalendar();
                     }
-                } catch (_) {
-                    // Keep modal functional even if availability fetch fails locally
-                }
+                } catch (_) {}
             }
         }
 
