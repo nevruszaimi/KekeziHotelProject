@@ -142,4 +142,35 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
+
+    const header = document.getElementById("site-header");
+    const showcase = document.querySelector(".hotel-showcase");
+    const logoBtn = document.getElementById("brand-logo-btn");
+
+    function syncScrollShowcase() {
+        if (!showcase) return;
+        const isCollapsed = window.scrollY > 60;
+        showcase.classList.toggle("is-compact", isCollapsed);
+        if (header) {
+            header.classList.toggle("is-blended", !isCollapsed);
+        }
+    }
+
+    if (showcase) {
+        syncScrollShowcase();
+        window.addEventListener("scroll", syncScrollShowcase, { passive: true });
+    }
+
+    if (logoBtn) {
+        logoBtn.addEventListener("click", (event) => {
+            if (showcase) {
+                event.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                showcase.classList.remove("is-compact");
+                if (header) {
+                    header.classList.add("is-blended");
+                }
+            }
+        });
+    }
 });
