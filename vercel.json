@@ -1,4 +1,5 @@
 {
-  "buildCommand": "go run ./cmd/preview",
+  "framework": null,
+  "buildCommand": "GOOS=linux go build -o ./dist/preview ./cmd/preview && ./dist/preview && rm -f ./dist/preview",
   "outputDirectory": "dist"
 }
