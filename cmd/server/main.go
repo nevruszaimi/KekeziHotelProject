@@ -25,6 +25,16 @@ type NavPageData struct {
 	UserRole  models.UserRole
 }
 
+type RoomsPageData struct {
+	NavPageData
+	Rooms []models.Room
+}
+
+type RoomDetailPageData struct {
+	NavPageData
+	Room models.Room
+}
+
 type HostPageData struct {
 	NavPageData
 	HostEmail string
@@ -72,6 +82,95 @@ func loadICalFeedsFromEnv() []ical.RoomFeed {
 		}
 	}
 	return feeds
+}
+
+func defaultCatalogRooms() []models.Room {
+	return []models.Room{
+		{
+			ID:          1,
+			Name:        "Standard Double Room",
+			Slug:        "standard-double-room",
+			Description: "A quiet, well-appointed double room featuring a plush double bed, private bathroom, air conditioning, and warm traditional finishes.",
+			Capacity:    2,
+			NightlyRate: 65.00,
+			Amenities: []models.RoomAmenity{
+				{Label: "Double Bed"},
+				{Label: "Private Bathroom"},
+				{Label: "Air Conditioning"},
+				{Label: "Free Wi-Fi"},
+			},
+		},
+		{
+			ID:          2,
+			Name:        "Superior Triple Room I",
+			Slug:        "superior-triple-room-1",
+			Description: "Generously proportioned upper-floor room configured for up to three guests with private bathroom, air conditioning, and Wi-Fi.",
+			Capacity:    3,
+			NightlyRate: 85.00,
+			Amenities: []models.RoomAmenity{
+				{Label: "Up to 3 Beds"},
+				{Label: "Private Bathroom"},
+				{Label: "Air Conditioning"},
+				{Label: "Free Wi-Fi"},
+			},
+		},
+		{
+			ID:          3,
+			Name:        "Superior Triple Room II",
+			Slug:        "superior-triple-room-2",
+			Description: "Bright, quiet triple accommodation for up to three guests with flexible sleeping arrangements, private bath, and climate control.",
+			Capacity:    3,
+			NightlyRate: 85.00,
+			Amenities: []models.RoomAmenity{
+				{Label: "Flexible Bedding"},
+				{Label: "Private Bathroom"},
+				{Label: "Air Conditioning"},
+				{Label: "Free Wi-Fi"},
+			},
+		},
+		{
+			ID:          4,
+			Name:        "Triple Room with City View",
+			Slug:        "triple-room-city-view",
+			Description: "Elevated room for up to three guests with views across the historic stone rooftops and valley hills.",
+			Capacity:    3,
+			NightlyRate: 95.00,
+			Amenities: []models.RoomAmenity{
+				{Label: "City View"},
+				{Label: "Private Bathroom"},
+				{Label: "Air Conditioning"},
+				{Label: "Free Wi-Fi"},
+			},
+		},
+		{
+			ID:          5,
+			Name:        "Economy Twin Room",
+			Slug:        "economy-twin-room",
+			Description: "Practical twin room with two separate beds for two guests, private bathroom, air conditioning, and Wi-Fi.",
+			Capacity:    2,
+			NightlyRate: 55.00,
+			Amenities: []models.RoomAmenity{
+				{Label: "Two Twin Beds"},
+				{Label: "Private Bathroom"},
+				{Label: "Air Conditioning"},
+				{Label: "Free Wi-Fi"},
+			},
+		},
+		{
+			ID:          6,
+			Name:        "Family Suite",
+			Slug:        "family-suite",
+			Description: "Spacious multi-bed suite accommodating up to five guests with generous living space, private bathroom, and climate control.",
+			Capacity:    5,
+			NightlyRate: 120.00,
+			Amenities: []models.RoomAmenity{
+				{Label: "Living Space"},
+				{Label: "Private Bathroom"},
+				{Label: "Air Conditioning"},
+				{Label: "Free Wi-Fi"},
+			},
+		},
+	}
 }
 
 func main() {
@@ -126,7 +225,49 @@ func main() {
 	})
 
 	mux.HandleFunc("GET /rooms", func(w http.ResponseWriter, r *http.Request) {
-		renderTemplate(w, r, "rooms.html", buildNavData(r), http.StatusOK)
+		rooms, err := bookingSvc.ListRooms()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		renderTemplate(w, r, "rooms.html", RoomsPageData{
+			NavPageData: buildNavData(r),
+			Rooms:       rooms,
+		}, http.StatusOK)
+	})
+
+	mux.HandleFunc("GET /rooms/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		slug := strings.TrimSpace(r.PathValue("slug"))
+		if slug == "" {
+			http.NotFound(w, r)
+			return
+		}
+
+		rooms, err := bookingSvc.ListRooms()
+		if err == nil {
+			for _, rm := range rooms {
+				if rm.Slug == slug {
+					renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
+						NavPageData: buildNavData(r),
+						Room:        rm,
+					}, http.StatusOK)
+					return
+				}
+			}
+		}
+
+		for _, rm := range defaultCatalogRooms() {
+			if rm.Slug == slug {
+				renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
+					NavPageData: buildNavData(r),
+					Room:        rm,
+				}, http.StatusOK)
+				return
+			}
+		}
+
+		http.NotFound(w, r)
 	})
 
 	mux.HandleFunc("GET /city", func(w http.ResponseWriter, r *http.Request) {
@@ -209,7 +350,11 @@ func main() {
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
 	}))
 
-	addr := ":8080"
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
+	}
+	addr := ":" + port
 	log.Printf("Hotel Kekezi running on http://localhost%s", addr)
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatal(err)

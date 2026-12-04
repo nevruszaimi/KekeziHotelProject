@@ -3,14 +3,16 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rooms &amp; Suites — Hotel Kekezi</title>
+    <title>Rooms &amp; Suites — Hotel SS KEKEZI</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/rooms.css" />
 </head>
 <body>
-<header class="site-header">
+<header class="site-header" id="site-header">
     <div class="container header-inner">
-        <a href="/" class="brand">Hotel SS KEKEZI</a>
+        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
+            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        </a>
 
         <button
                 type="button"
@@ -37,7 +39,7 @@
 
     <nav class="nav-drawer-links">
         <a href="/">Home</a>
-        <a href="/rooms">Rooms</a>
+        <a href="/rooms" class="active">Rooms</a>
         <a href="/city">City &amp; Places</a>
         {{if .LoggedIn}}
         {{if .IsHost}}
@@ -60,7 +62,7 @@
             <span class="badge">Accommodation</span>
             <h1>Rooms &amp; Suites</h1>
             <p class="lead">
-                Detailed room options, guest capacities, and direct-booking benefits at Hotel Kekezi.
+                Explore each room's capacity, nightly rate, amenities, and direct-booking options at Hotel SS KEKEZI.
             </p>
             <div class="hero-actions">
                 <a href="/" class="btn-outline">Back to Overview</a>
@@ -68,63 +70,185 @@
             </div>
         </div>
 
-        <div class="panel room-card">
+        <article class="panel room-card">
             <div class="room-header">
                 <h2>Standard Double Room</h2>
-                <span class="room-rate">Direct Rate</span>
+                <span class="room-rate">&euro;65.00 / night</span>
             </div>
-            <p>
-                Demo room description goes here—ideal for couples or solo travelers, featuring climate control, fast Wi-Fi, and private bathroom facilities.
+            <p class="room-description">
+                A quiet, well-appointed double room featuring a plush double bed, private bathroom, air conditioning, and warm traditional finishes.
             </p>
             <div class="room-meta">
-                <span>Up to 2 Guests</span>
-                <span>Queen Bed</span>
+                <span class="room-capacity-pill">1–2 Guests</span>
+                <span>Double Bed</span>
+                <span>Private Bathroom</span>
                 <span>Air Conditioning</span>
-                <span>Free Parking</span>
+                <span>Free Wi-Fi</span>
             </div>
             <div class="room-actions">
-                <a href="/" class="room-link">Directions &amp; Location</a>
-                <span class="room-note">Direct booking perks included</span>
+                <a href="/rooms/standard-double-room" class="btn-outline room-link">Check the room</a>
+                <button
+                        type="button"
+                        class="btn-primary js-open-booking"
+                        data-room-id="1"
+                        data-room-slug="standard-double-room"
+                        data-room-name="Standard Double Room"
+                        data-room-capacity="2"
+                >
+                    Book the room
+                </button>
             </div>
-        </div>
+        </article>
 
-        <div class="panel room-card">
+        <article class="panel room-card">
             <div class="room-header">
-                <h2>Deluxe View Room</h2>
-                <span class="room-rate">Direct Rate</span>
+                <h2>Superior Triple Room I</h2>
+                <span class="room-rate">&euro;85.00 / night</span>
             </div>
-            <p>
-                Demo deluxe room description goes here—spacious layout with balcony seating, work area, and upgraded views.
+            <p class="room-description">
+                Generously proportioned upper-floor room configured for up to three guests with private bathroom, air conditioning, and Wi-Fi.
             </p>
             <div class="room-meta">
-                <span>Up to 2 Guests</span>
-                <span>Private Balcony</span>
-                <span>Work Desk &amp; Wi-Fi</span>
+                <span class="room-capacity-pill">1–3 Guests</span>
+                <span>Up to 3 Beds</span>
+                <span>Private Bathroom</span>
+                <span>Air Conditioning</span>
+                <span>Free Wi-Fi</span>
             </div>
             <div class="room-actions">
-                <a href="/" class="room-link">Directions &amp; Location</a>
-                <span class="room-note">Direct booking perks included</span>
+                <a href="/rooms/superior-triple-room-1" class="btn-outline room-link">Check the room</a>
+                <button
+                        type="button"
+                        class="btn-primary js-open-booking"
+                        data-room-id="2"
+                        data-room-slug="superior-triple-room-1"
+                        data-room-name="Superior Triple Room I"
+                        data-room-capacity="3"
+                >
+                    Book the room
+                </button>
             </div>
-        </div>
+        </article>
 
-        <div class="panel room-card">
+        <article class="panel room-card">
+            <div class="room-header">
+                <h2>Superior Triple Room II</h2>
+                <span class="room-rate">&euro;85.00 / night</span>
+            </div>
+            <p class="room-description">
+                Bright, quiet triple accommodation for up to three guests with flexible sleeping arrangements, private bath, and climate control.
+            </p>
+            <div class="room-meta">
+                <span class="room-capacity-pill">1–3 Guests</span>
+                <span>Flexible Bedding</span>
+                <span>Private Bathroom</span>
+                <span>Air Conditioning</span>
+                <span>Free Wi-Fi</span>
+            </div>
+            <div class="room-actions">
+                <a href="/rooms/superior-triple-room-2" class="btn-outline room-link">Check the room</a>
+                <button
+                        type="button"
+                        class="btn-primary js-open-booking"
+                        data-room-id="3"
+                        data-room-slug="superior-triple-room-2"
+                        data-room-name="Superior Triple Room II"
+                        data-room-capacity="3"
+                >
+                    Book the room
+                </button>
+            </div>
+        </article>
+
+        <article class="panel room-card">
+            <div class="room-header">
+                <h2>Triple Room with City View</h2>
+                <span class="room-rate">&euro;95.00 / night</span>
+            </div>
+            <p class="room-description">
+                Elevated room for up to three guests with views across the historic stone rooftops and valley hills.
+            </p>
+            <div class="room-meta">
+                <span class="room-capacity-pill">1–3 Guests</span>
+                <span>City View</span>
+                <span>Private Bathroom</span>
+                <span>Air Conditioning</span>
+                <span>Free Wi-Fi</span>
+            </div>
+            <div class="room-actions">
+                <a href="/rooms/triple-room-city-view" class="btn-outline room-link">Check the room</a>
+                <button
+                        type="button"
+                        class="btn-primary js-open-booking"
+                        data-room-id="4"
+                        data-room-slug="triple-room-city-view"
+                        data-room-name="Triple Room with City View"
+                        data-room-capacity="3"
+                >
+                    Book the room
+                </button>
+            </div>
+        </article>
+
+        <article class="panel room-card">
+            <div class="room-header">
+                <h2>Economy Twin Room</h2>
+                <span class="room-rate">&euro;55.00 / night</span>
+            </div>
+            <p class="room-description">
+                Practical twin room with two separate beds for two guests, private bathroom, air conditioning, and Wi-Fi.
+            </p>
+            <div class="room-meta">
+                <span class="room-capacity-pill">1–2 Guests</span>
+                <span>Two Twin Beds</span>
+                <span>Private Bathroom</span>
+                <span>Air Conditioning</span>
+                <span>Free Wi-Fi</span>
+            </div>
+            <div class="room-actions">
+                <a href="/rooms/economy-twin-room" class="btn-outline room-link">Check the room</a>
+                <button
+                        type="button"
+                        class="btn-primary js-open-booking"
+                        data-room-id="5"
+                        data-room-slug="economy-twin-room"
+                        data-room-name="Economy Twin Room"
+                        data-room-capacity="2"
+                >
+                    Book the room
+                </button>
+            </div>
+        </article>
+
+        <article class="panel room-card">
             <div class="room-header">
                 <h2>Family Suite</h2>
-                <span class="room-rate">Direct Rate</span>
+                <span class="room-rate">&euro;120.00 / night</span>
             </div>
-            <p>
-                Demo suite description goes here—designed for families or longer stays with extra sleeping space and comfortable lounge seating.
+            <p class="room-description">
+                Spacious multi-bed suite accommodating up to five guests with generous living space, private bathroom, and climate control.
             </p>
             <div class="room-meta">
-                <span>Up to 4 Guests</span>
-                <span>Separate Sleeping Area</span>
-                <span>Mini-Fridge</span>
+                <span class="room-capacity-pill">1–5 Guests</span>
+                <span>Living Space</span>
+                <span>Private Bathroom</span>
+                <span>Air Conditioning</span>
+                <span>Free Wi-Fi</span>
             </div>
             <div class="room-actions">
-                <a href="/" class="room-link">Directions &amp; Location</a>
-                <span class="room-note">Direct booking perks included</span>
+                <a href="/rooms/family-suite" class="btn-outline room-link">Check the room</a>
+                <button
+                        type="button"
+                        class="btn-primary js-open-booking"
+                        data-room-id="6"
+                        data-room-slug="family-suite"
+                        data-room-name="Family Suite"
+                        data-room-capacity="5"
+                >
+                    Book the room
+                </button>
             </div>
-        </div>
+        </article>
     </section>
 
     <aside class="side-panel">
@@ -143,8 +267,8 @@
 
 <footer class="site-footer">
     <div class="container footer-inner">
-        <span>Hotel Kekezi</span>
-        <span>Demo build · Go 1.27</span>
+        <span>Hotel SS KEKEZI</span>
+        <span>Go 1.27 &middot; PostgreSQL</span>
     </div>
 </footer>
 

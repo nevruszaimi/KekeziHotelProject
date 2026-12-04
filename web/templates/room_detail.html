@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{.Room.Name}} — Hotel SS KEKEZI</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <link rel="stylesheet" href="/static/css/rooms.css" />
+</head>
+<body>
+<header class="site-header" id="site-header">
+    <div class="container header-inner">
+        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
+            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        </a>
+
+        <button
+                type="button"
+                class="menu-toggle"
+                id="nav-drawer-toggle"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="nav-drawer"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </div>
+</header>
+
+<div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
+
+<aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
+    <div class="nav-drawer-head">
+        <span class="nav-drawer-title">Hotel SS KEKEZI</span>
+        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+    </div>
+
+    <nav class="nav-drawer-links">
+        <a href="/">Home</a>
+        <a href="/rooms" class="active">Rooms</a>
+        <a href="/city">City &amp; Places</a>
+        {{if .LoggedIn}}
+        {{if .IsHost}}
+        <a href="/host">Dashboard</a>
+        {{else}}
+        <a href="/my-stay">My Reservation</a>
+        {{end}}
+        <form method="POST" action="/logout" class="drawer-logout-form">
+            <button type="submit">Logout</button>
+        </form>
+        {{else}}
+        <a href="/login">Login</a>
+        {{end}}
+    </nav>
+</aside>
+
+<main class="container main-layout">
+    <section class="hotel-content">
+        <div class="hero-card">
+            <span class="badge">Room Details</span>
+            <h1>{{.Room.Name}}</h1>
+            <p class="lead">{{.Room.Description}}</p>
+
+            <div class="room-meta">
+                <span class="room-capacity-pill">1–{{.Room.Capacity}} Guests</span>
+                <span>&euro;{{printf "%.2f" .Room.NightlyRate}} / night</span>
+                {{range .Room.Amenities}}
+                <span>{{.Label}}</span>
+                {{end}}
+            </div>
+
+            <div class="hero-actions">
+                <button
+                        type="button"
+                        class="btn-primary js-open-booking"
+                        style="width: auto;"
+                        data-room-id="{{.Room.ID}}"
+                        data-room-slug="{{.Room.Slug}}"
+                        data-room-name="{{.Room.Name}}"
+                        data-room-capacity="{{.Room.Capacity}}"
+                >
+                    Book the room
+                </button>
+                <a href="/rooms" class="btn-outline">All Rooms</a>
+            </div>
+        </div>
+
+        <div class="panel room-card">
+            <div class="room-header">
+                <h2>Room Photos</h2>
+            </div>
+            {{if .Room.Images}}
+            <div class="room-media">
+                {{$first := index .Room.Images 0}}
+                <img src="{{$first.URL}}" alt="{{.Room.Name}}" class="room-thumb" />
+            </div>
+            {{else}}
+            <p class="room-description">
+                Photos for {{.Room.Name}} will appear here once uploaded to the room gallery.
+            </p>
+            {{end}}
+        </div>
+    </section>
+
+    <aside class="side-panel">
+        <div class="direction-box">
+            <div class="direction-header">
+                <span class="dot"></span>
+                <h2>Direct Stay Info</h2>
+            </div>
+            <p class="direction-copy">
+                Check-in starts at 14:00 and check-out is at 11:00. Open the main map anytime to see the hotel pin or launch directions.
+            </p>
+            <a href="/" class="btn-primary">Go to Hotel Map &amp; Directions</a>
+        </div>
+    </aside>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <span>Hotel SS KEKEZI</span>
+        <span>Go 1.27 &middot; PostgreSQL</span>
+    </div>
+</footer>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
