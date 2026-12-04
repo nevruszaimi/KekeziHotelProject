@@ -1,0 +1,197 @@
+package booking
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"KekeziHotelProject/internal/models"
+)
+
+type UnavailableRange struct {
+	StartDate string `json:"start_date"`
+	EndDate   string `json:"end_date"`
+	Reason    string `json:"reason"`
+}
+
+type AvailabilityResponse struct {
+	Slug        string             `json:"slug"`
+	RoomName    string             `json:"room_name"`
+	Capacity    int                `json:"capacity"`
+	NightlyRate float64            `json:"nightly_rate"`
+	Unavailable []UnavailableRange `json:"unavailable"`
+}
+
+type CreateReservationRequest struct {
+	Slug       string `json:"slug"`
+	CheckIn    string `json:"check_in"`
+	CheckOut   string `json:"check_out"`
+	Guests     int    `json:"guests"`
+	GuestName  string `json:"guest_name"`
+	GuestEmail string `json:"guest_email"`
+	GuestPhone string `json:"guest_phone"`
+	Notes      string `json:"notes"`
+}
+
+type CreateReservationResponse struct {
+	ID          uint   `json:"id"`
+	TicketToken string `json:"ticket_token"`
+	TicketURL   string `json:"ticket_url"`
+	Status      string `json:"status"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func (s *Service) HandleRoomAvailability(w http.ResponseWriter, r *http.Request) {
+	slug := strings.TrimSpace(r.PathValue("slug"))
+	if slug == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing room slug"})
+		return
+	}
+
+	var room models.Room
+	if err := s.db.Where("slug = ?", slug).First(&room).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "room not found"})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load room"})
+		return
+	}
+
+	var blocks []models.AvailabilityBlock
+	if err := s.db.Where("room_id = ?", room.ID).Order("start_date ASC").Find(&blocks).Error; err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load availability blocks"})
+		return
+	}
+
+	var bookings []models.Booking
+	if err := s.db.
+		Where("room_id = ? AND status IN ?", room.ID, []string{"accepted", "confirmed"}).
+		Order("check_in ASC").
+		Find(&bookings).Error; err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load bookings"})
+		return
+	}
+
+	ranges := make([]UnavailableRange, 0, len(blocks)+len(bookings))
+	for _, b := range blocks {
+		ranges = append(ranges, UnavailableRange{
+			StartDate: b.StartDate.Format("2006-01-02"),
+			EndDate:   b.EndDate.Format("2006-01-02"),
+			Reason:    "blocked",
+		})
+	}
+	for _, bk := range bookings {
+		ranges = append(ranges, UnavailableRange{
+			StartDate: bk.CheckIn.Format("2006-01-02"),
+			EndDate:   bk.CheckOut.Format("2006-01-02"),
+			Reason:    "reserved",
+		})
+	}
+
+	writeJSON(w, http.StatusOK, AvailabilityResponse{
+		Slug:        room.Slug,
+		RoomName:    room.Name,
+		Capacity:    room.Capacity,
+		NightlyRate: room.NightlyRate,
+		Unavailable: ranges,
+	})
+}
+
+func (s *Service) HandleCreateReservation(w http.ResponseWriter, r *http.Request) {
+	var req CreateReservationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON request body"})
+		return
+	}
+
+	slug := strings.TrimSpace(req.Slug)
+	if slug == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "room slug is required"})
+		return
+	}
+
+	var room models.Room
+	err := s.db.Where("slug = ?", slug).First(&room).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		for _, fallback := range DefaultCatalogRooms() {
+			if fallback.Slug == slug {
+				room = models.Room{
+					Name:        fallback.Name,
+					Slug:        fallback.Slug,
+					Description: fallback.Description,
+					Capacity:    fallback.Capacity,
+					NightlyRate: fallback.NightlyRate,
+				}
+				if createErr := s.db.Where("slug = ?", slug).FirstOrCreate(&room).Error; createErr != nil {
+					writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to initialize room"})
+					return
+				}
+				err = nil
+				break
+			}
+		}
+	}
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "room not found"})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load room"})
+		return
+	}
+
+	if req.Guests < 1 || req.Guests > room.Capacity {
+		writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "guest count must be between 1 and room capacity",
+		})
+		return
+	}
+
+	checkIn, err := time.Parse("2006-01-02", strings.TrimSpace(req.CheckIn))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid check_in date (use YYYY-MM-DD)"})
+		return
+	}
+	checkOut, err := time.Parse("2006-01-02", strings.TrimSpace(req.CheckOut))
+	if err != nil || !checkOut.After(checkIn) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "check_out must be after check_in"})
+		return
+	}
+
+	if strings.TrimSpace(req.GuestName) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "guest name is required"})
+		return
+	}
+
+	bookingRecord, ticketToken, err := s.CreateTicket(CreateTicketInput{
+		RoomID:     room.ID,
+		CheckIn:    checkIn,
+		CheckOut:   checkOut,
+		Guests:     req.Guests,
+		GuestName:  strings.TrimSpace(req.GuestName),
+		GuestEmail: strings.TrimSpace(req.GuestEmail),
+		GuestPhone: strings.TrimSpace(req.GuestPhone),
+		Notes:      strings.TrimSpace(req.Notes),
+	})
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, CreateReservationResponse{
+		ID:          bookingRecord.ID,
+		TicketToken: ticketToken,
+		TicketURL:   "/ticket/" + ticketToken,
+		Status:      string(bookingRecord.Status),
+	})
+}

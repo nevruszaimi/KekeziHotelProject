@@ -33,8 +33,9 @@
 
 <aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
     <div class="nav-drawer-head">
-        <span class="nav-drawer-title">Hotel SS KEKEZI</span>
-        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
+            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        </a>        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
     </div>
 
     <nav class="nav-drawer-links">
@@ -271,6 +272,107 @@
         <span>Go 1.27 &middot; PostgreSQL</span>
     </div>
 </footer>
+
+<div class="booking-modal-backdrop" id="booking-modal-backdrop" hidden></div>
+
+<div
+        class="booking-modal"
+        id="booking-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="booking-modal-title"
+        hidden
+>
+    <div class="booking-modal-head">
+        <div>
+            <span class="badge">Direct Reservation</span>
+            <h2 id="booking-modal-title">Book Room</h2>
+            <p class="booking-modal-subtitle" id="booking-modal-meta"></p>
+        </div>
+        <button
+                type="button"
+                class="booking-modal-close"
+                id="booking-modal-close"
+                aria-label="Close booking modal"
+        >
+            &times;
+        </button>
+    </div>
+
+    <form id="booking-form" class="booking-form" novalidate>
+        <input type="hidden" id="booking-room-id" name="room_id" />
+        <input type="hidden" id="booking-room-slug" name="slug" />
+        <input type="hidden" id="booking-check-in" name="check_in" />
+        <input type="hidden" id="booking-check-out" name="check_out" />
+
+        <div class="booking-calendar-box">
+            <div class="booking-cal-header">
+                <button type="button" class="btn-outline booking-cal-nav" id="cal-prev-month" aria-label="Previous month">&lsaquo;</button>
+                <strong id="cal-month-label"></strong>
+                <button type="button" class="btn-outline booking-cal-nav" id="cal-next-month" aria-label="Next month">&rsaquo;</button>
+            </div>
+            <div class="booking-cal-weekdays">
+                <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+            </div>
+            <div class="booking-cal-grid" id="booking-cal-grid"></div>
+            <div class="booking-cal-legend">
+                <span><i class="legend-swatch is-selected"></i> Selected</span>
+                <span><i class="legend-swatch is-unavailable"></i> Unavailable / Blocked</span>
+            </div>
+        </div>
+
+        <div class="booking-summary-bar">
+            <div>
+                <small>Check-in</small>
+                <strong id="summary-checkin">—</strong>
+            </div>
+            <div>
+                <small>Check-out</small>
+                <strong id="summary-checkout">—</strong>
+            </div>
+            <div>
+                <small>Nights &amp; Est. Total</small>
+                <strong id="summary-total">&euro;0.00</strong>
+            </div>
+        </div>
+
+        <div class="booking-grid-2">
+            <label class="booking-field">
+                <span>Guests</span>
+                <select id="booking-guests" name="guests" required></select>
+            </label>
+
+            <label class="booking-field">
+                <span>Full Name</span>
+                <input type="text" id="booking-guest-name" name="guest_name" placeholder="Guest full name" required />
+            </label>
+        </div>
+
+        <div class="booking-grid-2">
+            <label class="booking-field">
+                <span>Email</span>
+                <input type="email" id="booking-guest-email" name="guest_email" placeholder="guest@example.com" />
+            </label>
+
+            <label class="booking-field">
+                <span>Phone</span>
+                <input type="tel" id="booking-guest-phone" name="guest_phone" placeholder="+355 ..." />
+            </label>
+        </div>
+
+        <label class="booking-field">
+            <span>Notes (Optional)</span>
+            <textarea id="booking-notes" name="notes" rows="2" placeholder="Estimated arrival time or special requests"></textarea>
+        </label>
+
+        <div class="booking-feedback" id="booking-feedback" role="alert" hidden></div>
+
+        <div class="booking-modal-actions">
+            <button type="button" class="btn-outline" id="booking-cancel-btn">Cancel</button>
+            <button type="submit" class="btn-primary" id="booking-submit-btn">Submit Reservation</button>
+        </div>
+    </form>
+</div>
 
 <script src="/static/js/app.js"></script>
 </body>

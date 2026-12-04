@@ -257,7 +257,7 @@ func main() {
 			}
 		}
 
-		for _, rm := range defaultCatalogRooms() {
+		for _, rm := range booking.DefaultCatalogRooms() {
 			if rm.Slug == slug {
 				renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
 					NavPageData: buildNavData(r),
@@ -349,6 +349,9 @@ func main() {
 		}
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
 	}))
+
+	mux.HandleFunc("GET /api/rooms/{slug}/availability", bookingSvc.HandleRoomAvailability)
+	mux.HandleFunc("POST /api/reservations", bookingSvc.HandleCreateReservation)
 
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
