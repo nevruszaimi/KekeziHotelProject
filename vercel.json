@@ -1,0 +1,4 @@
+{
+  "buildCommand": "go run ./cmd/preview",
+  "outputDirectory": "dist"
+}
