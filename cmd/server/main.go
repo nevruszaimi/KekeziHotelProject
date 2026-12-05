@@ -403,7 +403,7 @@ func main() {
 	}))
 
 	mux.HandleFunc("GET /api/rooms/{slug}/availability", bookingSvc.HandleRoomAvailability)
-	mux.HandleFunc("POST /api/reservations", bookingSvc.HandleCreateReservation)
+	mux.HandleFunc("POST /api/reservations", bookingSvc.HandleCreateReservationWithAuth(authMgr))
 
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {

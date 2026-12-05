@@ -158,7 +158,7 @@
         </button>
     </div>
 
-    <form id="booking-form" class="booking-form" novalidate>
+    <form id="booking-form" class="booking-form" data-logged-in="{{if .LoggedIn}}true{{else}}false{{end}}" novalidate>
         <input type="hidden" id="booking-room-id" name="room_id" />
         <input type="hidden" id="booking-room-slug" name="slug" />
         <input type="hidden" id="booking-check-in" name="check_in" />
@@ -201,23 +201,27 @@
                 <select id="booking-guests" name="guests" required></select>
             </label>
 
+            {{if not .LoggedIn}}
             <label class="booking-field">
                 <span>Full Name</span>
                 <input type="text" id="booking-guest-name" name="guest_name" placeholder="Guest full name" required />
             </label>
+            {{end}}
         </div>
 
+        {{if not .LoggedIn}}
         <div class="booking-grid-2">
             <label class="booking-field">
                 <span>Email</span>
-                <input type="email" id="booking-guest-email" name="guest_email" placeholder="guest@example.com" />
+                <input type="email" id="booking-guest-email" name="guest_email" placeholder="guest@example.com" required />
             </label>
 
             <label class="booking-field">
                 <span>Phone</span>
-                <input type="tel" id="booking-guest-phone" name="guest_phone" placeholder="+355 ..." />
+                <input type="tel" id="booking-guest-phone" name="guest_phone" placeholder="+355 ..." required />
             </label>
         </div>
+        {{end}}
 
         <label class="booking-field">
             <span>Notes (Optional)</span>
@@ -231,6 +235,55 @@
             <button type="submit" class="btn-primary" id="booking-submit-btn">Submit Reservation</button>
         </div>
     </form>
+</div>
+
+<div
+        class="booking-modal"
+        id="auth-verify-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-verify-title"
+        hidden
+>
+    <div class="booking-modal-head">
+        <div>
+            <span class="badge" id="auth-verify-badge">Account Verification</span>
+            <h2 id="auth-verify-title">Verify Your Account</h2>
+            <p class="booking-modal-subtitle" id="auth-verify-subtitle"></p>
+        </div>
+        <button
+                type="button"
+                class="booking-modal-close"
+                id="auth-verify-close"
+                aria-label="Close popup"
+        >
+            &times;
+        </button>
+    </div>
+
+    <div class="booking-form">
+        <label class="booking-field">
+            <span>Email</span>
+            <input type="email" id="auth-verify-email" readonly />
+        </label>
+
+        <label class="booking-field">
+            <span id="auth-pass1-label">Password</span>
+            <input type="password" id="auth-verify-password" autocomplete="current-password" required />
+        </label>
+
+        <label class="booking-field" id="auth-confirm-pass-wrap" hidden>
+            <span>Confirm Password</span>
+            <input type="password" id="auth-verify-confirm-password" autocomplete="new-password" />
+        </label>
+
+        <div class="booking-feedback" id="auth-verify-feedback" role="alert" hidden></div>
+
+        <div class="booking-modal-actions">
+            <button type="button" class="btn-outline" id="auth-verify-cancel">Back</button>
+            <button type="button" class="btn-primary" id="auth-verify-submit">Continue &amp; Book</button>
+        </div>
+    </div>
 </div>
 
 <script src="/static/js/app.js"></script>

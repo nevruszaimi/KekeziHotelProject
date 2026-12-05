@@ -203,3 +203,23 @@ func (m *Manager) sign(payload string) string {
 	mac.Write([]byte(payload))
 	return hex.EncodeToString(mac.Sum(nil))
 }
+
+func (m *Manager) CreateAccountFromBooking(w http.ResponseWriter, fullName, email, phone, password string) (*models.User, error) {
+	name := strings.TrimSpace(fullName)
+	if name == "" {
+		cleanedEmail := strings.ToLower(strings.TrimSpace(email))
+		if idx := strings.Index(cleanedEmail, "@"); idx > 0 {
+			name = cleanedEmail[:idx]
+		} else {
+			name = "Guest"
+		}
+	}
+
+	user, err := m.RegisterCustomer(name, email, phone, password)
+	if err != nil {
+		return nil, err
+	}
+
+	m.SetSessionCookie(w, user)
+	return user, nil
+}

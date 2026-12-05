@@ -377,11 +377,27 @@ document.addEventListener("DOMContentLoaded", () => {
         const feedbackEl = document.getElementById("booking-feedback");
         const submitBtn = document.getElementById("booking-submit-btn");
 
+        const authModal = document.getElementById("auth-verify-modal");
+        const authBadge = document.getElementById("auth-verify-badge");
+        const authTitle = document.getElementById("auth-verify-title");
+        const authSubtitle = document.getElementById("auth-verify-subtitle");
+        const authEmailInput = document.getElementById("auth-verify-email");
+        const authPass1Label = document.getElementById("auth-pass1-label");
+        const authPassInput = document.getElementById("auth-verify-password");
+        const authConfirmWrap = document.getElementById("auth-confirm-pass-wrap");
+        const authConfirmInput = document.getElementById("auth-verify-confirm-password");
+        const authFeedback = document.getElementById("auth-verify-feedback");
+        const authCloseBtn = document.getElementById("auth-verify-close");
+        const authCancelBtn = document.getElementById("auth-verify-cancel");
+        const authSubmitBtn = document.getElementById("auth-verify-submit");
+
         let currentRoom = { id: "", slug: "", name: "", capacity: 1, rate: 0 };
         let unavailableSet = new Set();
         let viewYear, viewMonth;
         let selectedStart = null;
         let selectedEnd = null;
+        let pendingPayload = null;
+        let authMode = null;
 
         function toISO(dateObj) {
             const y = dateObj.getFullYear();
@@ -432,6 +448,62 @@ document.addEventListener("DOMContentLoaded", () => {
             feedbackEl.textContent = msg;
             feedbackEl.classList.toggle("is-error", isError);
             feedbackEl.classList.toggle("is-success", !isError);
+        }
+
+        function setAuthFeedback(msg) {
+            if (!authFeedback) return;
+            if (!msg) {
+                authFeedback.hidden = true;
+                authFeedback.textContent = "";
+                return;
+            }
+            authFeedback.hidden = false;
+            authFeedback.textContent = msg;
+            authFeedback.classList.add("is-error");
+        }
+
+        function openAuthPopup(mode, email, message) {
+            authMode = mode;
+            if (!authModal) return;
+            if (authEmailInput) authEmailInput.value = email || "";
+            if (authPassInput) authPassInput.value = "";
+            if (authConfirmInput) authConfirmInput.value = "";
+
+            if (mode === "create") {
+                if (authBadge) authBadge.textContent = "Create Account";
+                if (authTitle) authTitle.textContent = "Set a Password Twice";
+                if (authSubtitle) {
+                    authSubtitle.textContent =
+                        message || "No account found with this email. Enter a password twice to create your account and book.";
+                }
+                if (authPass1Label) authPass1Label.textContent = "Create Password (min. 8 characters)";
+                if (authConfirmWrap) authConfirmWrap.hidden = false;
+                if (authPassInput) authPassInput.autocomplete = "new-password";
+            } else {
+                if (authBadge) authBadge.textContent = "Existing Account";
+                if (authTitle) authTitle.textContent = "Enter Your Password";
+                if (authSubtitle) {
+                    authSubtitle.textContent =
+                        message || "This email is already registered. Enter your password to prove your identity and book.";
+                }
+                if (authPass1Label) authPass1Label.textContent = "Account Password";
+                if (authConfirmWrap) authConfirmWrap.hidden = true;
+                if (authPassInput) authPassInput.autocomplete = "current-password";
+            }
+
+            setAuthFeedback("");
+            modal.hidden = true;
+            authModal.hidden = false;
+            backdrop.hidden = false;
+            authPassInput?.focus();
+        }
+
+        function closeAuthPopup() {
+            if (authModal) authModal.hidden = true;
+            setAuthFeedback("");
+            authMode = null;
+            modal.hidden = false;
+            backdrop.hidden = false;
         }
 
         function populateGuests(capacity) {
@@ -559,6 +631,7 @@ document.addEventListener("DOMContentLoaded", () => {
             setFeedback("");
             renderCalendar();
 
+            if (authModal) authModal.hidden = true;
             modal.hidden = false;
             backdrop.hidden = false;
 
@@ -589,7 +662,52 @@ document.addEventListener("DOMContentLoaded", () => {
 
         function closeBookingModal() {
             modal.hidden = true;
+            if (authModal) authModal.hidden = true;
             backdrop.hidden = true;
+            pendingPayload = null;
+            authMode = null;
+        }
+
+        async function submitReservation(payload) {
+            submitBtn.disabled = true;
+            if (authSubmitBtn) authSubmitBtn.disabled = true;
+            try {
+                const res = await fetch("/api/reservations", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    if (data.requires_password) {
+                        openAuthPopup("login", payload.guest_email, data.error);
+                        return;
+                    }
+                    if (data.needs_account_setup) {
+                        openAuthPopup("create", payload.guest_email, data.error);
+                        return;
+                    }
+
+                    if (authModal && !authModal.hidden) {
+                        setAuthFeedback(data.error || "Could not verify account.");
+                    } else {
+                        setFeedback(data.error || "Could not create reservation.");
+                    }
+                    return;
+                }
+
+                if (data.ticket_url) {
+                    window.location.href = data.ticket_url;
+                    return;
+                }
+                setFeedback(`Reservation submitted. Ticket: ${data.ticket_token}`, false);
+            } catch (_) {
+                setFeedback("Network error while submitting reservation.");
+            } finally {
+                submitBtn.disabled = false;
+                if (authSubmitBtn) authSubmitBtn.disabled = false;
+            }
         }
 
         document.addEventListener("click", (e) => {
@@ -603,6 +721,41 @@ document.addEventListener("DOMContentLoaded", () => {
         closeBtn?.addEventListener("click", closeBookingModal);
         cancelBtn?.addEventListener("click", closeBookingModal);
         backdrop.addEventListener("click", closeBookingModal);
+
+        authCloseBtn?.addEventListener("click", closeAuthPopup);
+        authCancelBtn?.addEventListener("click", closeAuthPopup);
+
+        authSubmitBtn?.addEventListener("click", async () => {
+            if (!pendingPayload || !authMode) return;
+            const pass = authPassInput?.value || "";
+            if (!pass) {
+                setAuthFeedback("Please enter your password.");
+                return;
+            }
+
+            if (authMode === "create") {
+                const confirmPass = authConfirmInput?.value || "";
+                if (pass.length < 8) {
+                    setAuthFeedback("Password must be at least 8 characters.");
+                    return;
+                }
+                if (pass !== confirmPass) {
+                    setAuthFeedback("Passwords do not match. Please enter the same password twice.");
+                    return;
+                }
+                await submitReservation({
+                    ...pendingPayload,
+                    password: pass,
+                    confirm_password: confirmPass,
+                });
+                return;
+            }
+
+            await submitReservation({
+                ...pendingPayload,
+                password: pass,
+            });
+        });
 
         prevMonthBtn?.addEventListener("click", () => {
             viewMonth--;
@@ -631,39 +784,32 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
+            const isLoggedIn = form.dataset.loggedIn === "true";
             const payload = {
                 slug: slugInput.value,
                 check_in: selectedStart,
                 check_out: selectedEnd,
                 guests: parseInt(guestsSelect.value, 10) || 1,
-                guest_name: document.getElementById("booking-guest-name").value.trim(),
-                guest_email: document.getElementById("booking-guest-email").value.trim(),
-                guest_phone: document.getElementById("booking-guest-phone").value.trim(),
-                notes: document.getElementById("booking-notes").value.trim(),
+                notes: document.getElementById("booking-notes")?.value.trim() || "",
             };
 
-            submitBtn.disabled = true;
-            try {
-                const res = await fetch("/api/reservations", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload),
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    setFeedback(data.error || "Could not create reservation.");
+            if (!isLoggedIn) {
+                const guestName = document.getElementById("booking-guest-name")?.value.trim() || "";
+                const guestEmail = document.getElementById("booking-guest-email")?.value.trim() || "";
+                const guestPhone = document.getElementById("booking-guest-phone")?.value.trim() || "";
+
+                if (!guestName || !guestEmail || !guestPhone) {
+                    setFeedback("Please enter your name, email, and phone number.");
                     return;
                 }
-                if (data.ticket_url) {
-                    window.location.href = data.ticket_url;
-                    return;
-                }
-                setFeedback(`Reservation submitted. Ticket: ${data.ticket_token}`, false);
-            } catch (_) {
-                setFeedback("Network error while submitting reservation.");
-            } finally {
-                submitBtn.disabled = false;
+
+                payload.guest_name = guestName;
+                payload.guest_email = guestEmail;
+                payload.guest_phone = guestPhone;
             }
+
+            pendingPayload = payload;
+            await submitReservation(payload);
         });
     })();
 });
