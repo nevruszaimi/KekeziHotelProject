@@ -1196,3 +1196,14 @@ p:last-child {
         grid-template-columns: 1fr;
     }
 }
+
+.facility-icon-list li::before {
+    display: none;
+}
+
+.facility-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--accent-brass);
+    flex-shrink: 0;
+}
