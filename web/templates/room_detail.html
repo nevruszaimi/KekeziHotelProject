@@ -13,24 +13,13 @@
         <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
             <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
         </a>
-
-        <button
-                type="button"
-                class="menu-toggle"
-                id="nav-drawer-toggle"
-                aria-label="Open navigation menu"
-                aria-expanded="false"
-                aria-controls="nav-drawer"
-        >
-            <span></span>
-            <span></span>
-            <span></span>
+        <button type="button" class="menu-toggle" id="nav-drawer-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-drawer">
+            <span></span><span></span><span></span>
         </button>
     </div>
 </header>
 
 <div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
-
 <aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
     <div class="nav-drawer-head">
         <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
@@ -38,7 +27,6 @@
         </a>
         <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
     </div>
-
     <nav class="nav-drawer-links">
         <a href="/">Home</a>
         <a href="/rooms" class="active">Rooms</a>
@@ -60,50 +48,82 @@
 
 <main class="container main-layout">
     <section class="hotel-content">
-        <div class="hero-card">
-            <span class="badge">Room Details</span>
-            <h1>{{.Room.Name}}</h1>
-            <p class="lead">{{.Room.Description}}</p>
+        <article class="panel room-detail-info">
+            <div class="room-header">
+                <div>
+                    <span class="badge">Room Details</span>
+                    <h1>{{.Room.Name}}</h1>
+                </div>
+                <span class="room-rate">&euro;{{printf "%.2f" .Room.NightlyRate}} / night</span>
+            </div>
+
+            <p class="room-description">{{.Room.Description}}</p>
 
             <div class="room-meta">
-                <span class="room-capacity-pill">1–{{.Room.Capacity}} Guests</span>
-                <span>&euro;{{printf "%.2f" .Room.NightlyRate}} / night</span>
+                <span class="room-capacity-pill">1&ndash;{{.Room.Capacity}} Guests</span>
+                {{if .Room.RoomNumber}}<span>Room {{.Room.RoomNumber}}</span>{{end}}
                 {{range .Room.Amenities}}
                 <span>{{.Label}}</span>
                 {{end}}
             </div>
 
-            <div class="hero-actions">
+            <div class="room-actions">
+                <a href="/rooms" class="btn-outline">All Rooms</a>
                 <button
                         type="button"
                         class="btn-primary js-open-booking"
-                        style="width: auto;"
                         data-room-id="{{.Room.ID}}"
                         data-room-slug="{{.Room.Slug}}"
                         data-room-name="{{.Room.Name}}"
                         data-room-capacity="{{.Room.Capacity}}"
+                        data-room-rate="{{printf "%.2f" .Room.NightlyRate}}"
                 >
-                    Book the room
+                Book the room
                 </button>
-                <a href="/rooms" class="btn-outline">All Rooms</a>
             </div>
-        </div>
+        </article>
 
-        <div class="panel room-card">
-            <div class="room-header">
-                <h2>Room Photos</h2>
+        {{if .Room.Images}}
+        <section class="panel room-slideshow-panel" aria-label="{{.Room.Name}} photo slideshow">
+            <div class="slideshow-top">
+                <h2>Photos</h2>
+                <span class="slideshow-counter" id="room-slide-counter">1 / {{len .Room.Images}}</span>
             </div>
-            {{if .Room.Images}}
-            <div class="room-media">
-                {{$first := index .Room.Images 0}}
-                <img src="{{$first.URL}}" alt="{{.Room.Name}}" class="room-thumb" />
+
+            <div class="room-slideshow-stage">
+                <button type="button" class="btn-outline stage-arrow-btn stage-arrow-prev" id="room-slide-prev" aria-label="Previous photo">&lsaquo;</button>
+
+                <div class="room-slideshow-viewport" id="room-slideshow-viewport">
+                    {{range $idx, $img := .Room.Images}}
+                    <button
+                            type="button"
+                            class="room-slide-item js-open-lightbox"
+                            data-index="{{$idx}}"
+                            data-src="{{$img.URL}}"
+                            aria-label="Open photo {{$idx}} in viewer"
+                    >
+                        <img src="{{$img.URL}}" alt="{{$.Room.Name}}" loading="lazy" />
+                    </button>
+                    {{end}}
+                </div>
+
+                <button type="button" class="btn-outline stage-arrow-btn stage-arrow-next" id="room-slide-next" aria-label="Next photo">&rsaquo;</button>
             </div>
-            {{else}}
-            <p class="room-description">
-                Photos for {{.Room.Name}} will appear here once uploaded to the room gallery.
-            </p>
-            {{end}}
-        </div>
+
+            <div class="room-slide-thumbs" id="room-slide-thumbs">
+                {{range $idx, $img := .Room.Images}}
+                <button
+                        type="button"
+                        class="room-thumb-btn {{if eq $idx 0}}is-active{{end}}"
+                        data-index="{{$idx}}"
+                        aria-label="Go to photo {{$idx}}"
+                >
+                    <img src="{{$img.URL}}" alt="{{$.Room.Name}} thumbnail" loading="lazy" />
+                </button>
+                {{end}}
+            </div>
+        </section>
+        {{end}}
     </section>
 
     <aside class="side-panel">
@@ -113,19 +133,42 @@
                 <h2>Direct Stay Info</h2>
             </div>
             <p class="direction-copy">
-                Check-in starts at 14:00 and check-out is at 11:00. Open the main map anytime to see the hotel pin or launch directions.
+                Check-in starts at 14:00 and check-out is at 11:00. Click any photo to inspect all room images in the viewer.
             </p>
             <a href="/" class="btn-primary">Go to Hotel Map &amp; Directions</a>
         </div>
     </aside>
 </main>
 
-<footer class="site-footer">
-    <div class="container footer-inner">
-        <span>Hotel SS KEKEZI</span>
-        <span>Go 1.27 &middot; PostgreSQL</span>
+<div class="photo-lightbox-backdrop" id="photo-lightbox-backdrop" hidden></div>
+<div class="photo-lightbox" id="photo-lightbox" role="dialog" aria-modal="true" aria-label="{{.Room.Name}} photo viewer" hidden>
+    <div class="photo-lightbox-bar">
+        <span class="photo-lightbox-counter" id="photo-lightbox-counter">1 / {{len .Room.Images}}</span>
+        <button type="button" class="photo-lightbox-close" id="photo-lightbox-close" aria-label="Close photo viewer">&times;</button>
     </div>
-</footer>
+
+    <div class="photo-lightbox-body">
+        <button type="button" class="btn-outline lightbox-nav-btn lightbox-prev" id="lightbox-prev" aria-label="Previous image">&lsaquo;</button>
+        <img id="photo-lightbox-img" src="" alt="{{.Room.Name}}" />
+        <button type="button" class="btn-outline lightbox-nav-btn lightbox-next" id="lightbox-next" aria-label="Next image">&rsaquo;</button>
+    </div>
+
+    {{if .Room.Images}}
+    <div class="lightbox-strip" id="lightbox-strip">
+        {{range $idx, $img := .Room.Images}}
+        <button
+                type="button"
+                class="lightbox-thumb-btn {{if eq $idx 0}}is-active{{end}}"
+                data-index="{{$idx}}"
+                data-src="{{$img.URL}}"
+                aria-label="View photo {{$idx}}"
+        >
+            <img src="{{$img.URL}}" alt="{{$.Room.Name}} preview" loading="lazy" />
+        </button>
+        {{end}}
+    </div>
+    {{end}}
+</div>
 
 <div class="booking-modal-backdrop" id="booking-modal-backdrop" hidden></div>
 
@@ -153,7 +196,7 @@
         </button>
     </div>
 
-    <form id="booking-form" class="booking-form" novalidate>
+    <form id="booking-form" class="booking-form" data-logged-in="{{if .LoggedIn}}true{{else}}false{{end}}" novalidate>
         <input type="hidden" id="booking-room-id" name="room_id" />
         <input type="hidden" id="booking-room-slug" name="slug" />
         <input type="hidden" id="booking-check-in" name="check_in" />
@@ -178,11 +221,11 @@
         <div class="booking-summary-bar">
             <div>
                 <small>Check-in</small>
-                <strong id="summary-checkin">—</strong>
+                <strong id="summary-checkin">&mdash;</strong>
             </div>
             <div>
                 <small>Check-out</small>
-                <strong id="summary-checkout">—</strong>
+                <strong id="summary-checkout">&mdash;</strong>
             </div>
             <div>
                 <small>Nights &amp; Est. Total</small>
@@ -196,23 +239,27 @@
                 <select id="booking-guests" name="guests" required></select>
             </label>
 
+            {{if not .LoggedIn}}
             <label class="booking-field">
                 <span>Full Name</span>
                 <input type="text" id="booking-guest-name" name="guest_name" placeholder="Guest full name" required />
             </label>
+            {{end}}
         </div>
 
+        {{if not .LoggedIn}}
         <div class="booking-grid-2">
             <label class="booking-field">
                 <span>Email</span>
-                <input type="email" id="booking-guest-email" name="guest_email" placeholder="guest@example.com" />
+                <input type="email" id="booking-guest-email" name="guest_email" placeholder="guest@example.com" required />
             </label>
 
             <label class="booking-field">
                 <span>Phone</span>
-                <input type="tel" id="booking-guest-phone" name="guest_phone" placeholder="+355 ..." />
+                <input type="tel" id="booking-guest-phone" name="guest_phone" placeholder="+355 ..." required />
             </label>
         </div>
+        {{end}}
 
         <label class="booking-field">
             <span>Notes (Optional)</span>
@@ -228,6 +275,199 @@
     </form>
 </div>
 
+<div
+        class="booking-modal"
+        id="auth-verify-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-verify-title"
+        hidden
+>
+    <div class="booking-modal-head">
+        <div>
+            <span class="badge" id="auth-verify-badge">Account Verification</span>
+            <h2 id="auth-verify-title">Verify Your Account</h2>
+            <p class="booking-modal-subtitle" id="auth-verify-subtitle"></p>
+        </div>
+        <button
+                type="button"
+                class="booking-modal-close"
+                id="auth-verify-close"
+                aria-label="Close popup"
+        >
+            &times;
+        </button>
+    </div>
+
+    <div class="booking-form">
+        <label class="booking-field">
+            <span>Email</span>
+            <input type="email" id="auth-verify-email" readonly />
+        </label>
+
+        <label class="booking-field">
+            <span id="auth-pass1-label">Password</span>
+            <input type="password" id="auth-verify-password" autocomplete="current-password" required />
+        </label>
+
+        <label class="booking-field" id="auth-confirm-pass-wrap" hidden>
+            <span>Confirm Password</span>
+            <input type="password" id="auth-verify-confirm-password" autocomplete="new-password" />
+        </label>
+
+        <div class="booking-feedback" id="auth-verify-feedback" role="alert" hidden></div>
+
+        <div class="booking-modal-actions">
+            <button type="button" class="btn-outline" id="auth-verify-cancel">Back</button>
+            <button type="button" class="btn-primary" id="auth-verify-submit">Continue &amp; Book</button>
+        </div>
+    </div>
+</div>
+
 <script src="/static/js/app.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const viewport = document.getElementById("room-slideshow-viewport");
+        if (!viewport) return;
+
+        const slides = Array.from(viewport.querySelectorAll(".js-open-lightbox"));
+        const thumbs = Array.from(document.querySelectorAll("#room-slide-thumbs .room-thumb-btn"));
+        const lbThumbs = Array.from(document.querySelectorAll("#lightbox-strip .lightbox-thumb-btn"));
+        const counterEl = document.getElementById("room-slide-counter");
+        const prevBtn = document.getElementById("room-slide-prev");
+        const nextBtn = document.getElementById("room-slide-next");
+
+        const lightbox = document.getElementById("photo-lightbox");
+        const backdrop = document.getElementById("photo-lightbox-backdrop");
+        const lbImg = document.getElementById("photo-lightbox-img");
+        const lbCounter = document.getElementById("photo-lightbox-counter");
+        const lbClose = document.getElementById("photo-lightbox-close");
+        const lbPrev = document.getElementById("lightbox-prev");
+        const lbNext = document.getElementById("lightbox-next");
+
+        let activeIdx = 0;
+
+        function getSlideSrc(index) {
+            const slide = slides[index];
+            if (!slide) return "";
+            const imgEl = slide.querySelector("img");
+            return slide.dataset.src || imgEl?.getAttribute("src") || "";
+        }
+
+        function syncIndicators(index) {
+            activeIdx = index;
+            if (counterEl) counterEl.textContent = `${activeIdx + 1} / ${slides.length}`;
+            if (lbCounter) lbCounter.textContent = `${activeIdx + 1} / ${slides.length}`;
+
+            thumbs.forEach((t, i) => t.classList.toggle("is-active", i === activeIdx));
+            lbThumbs.forEach((t, i) => {
+                const isCurrent = i === activeIdx;
+                t.classList.toggle("is-active", isCurrent);
+                if (isCurrent && lightbox && !lightbox.hidden) {
+                    t.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+                }
+            });
+        }
+
+        function selectSlide(index, shouldScroll = true) {
+            if (!slides.length) return;
+            const targetIdx = ((index % slides.length) + slides.length) % slides.length;
+            syncIndicators(targetIdx);
+
+            if (shouldScroll) {
+                viewport.scrollTo({
+                    left: targetIdx * viewport.clientWidth,
+                    behavior: "smooth",
+                });
+            }
+
+            if (lightbox && !lightbox.hidden && lbImg) {
+                const src = getSlideSrc(targetIdx);
+                if (src) lbImg.src = src;
+            }
+        }
+
+        function openLightbox(index) {
+            if (!lightbox || !backdrop || !lbImg || !slides.length) return;
+            const targetIdx = ((index % slides.length) + slides.length) % slides.length;
+            selectSlide(targetIdx, true);
+            const src = getSlideSrc(targetIdx);
+            if (src) lbImg.src = src;
+            lightbox.hidden = false;
+            backdrop.hidden = false;
+        }
+
+        function closeLightbox() {
+            if (lightbox) lightbox.hidden = true;
+            if (backdrop) backdrop.hidden = true;
+        }
+
+        let scrollTicking = false;
+        viewport.addEventListener("scroll", () => {
+            if (scrollTicking) return;
+            scrollTicking = true;
+            requestAnimationFrame(() => {
+                const step = viewport.clientWidth || 1;
+                const nearest = Math.min(
+                    slides.length - 1,
+                    Math.max(0, Math.round(viewport.scrollLeft / step))
+                );
+                if (nearest !== activeIdx) {
+                    syncIndicators(nearest);
+                }
+                scrollTicking = false;
+            });
+        }, { passive: true });
+
+        window.addEventListener("resize", () => {
+            viewport.scrollTo({
+                left: activeIdx * viewport.clientWidth,
+                behavior: "auto",
+            });
+        });
+
+        prevBtn?.addEventListener("click", (e) => {
+            e.preventDefault();
+            selectSlide(activeIdx - 1, true);
+        });
+        nextBtn?.addEventListener("click", (e) => {
+            e.preventDefault();
+            selectSlide(activeIdx + 1, true);
+        });
+
+        thumbs.forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                selectSlide(Number(btn.dataset.index || 0), true);
+            });
+        });
+
+        lbThumbs.forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                openLightbox(Number(btn.dataset.index || 0));
+            });
+        });
+
+        slides.forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                openLightbox(Number(btn.dataset.index || 0));
+            });
+        });
+
+        lbPrev?.addEventListener("click", () => openLightbox(activeIdx - 1));
+        lbNext?.addEventListener("click", () => openLightbox(activeIdx + 1));
+        lbClose?.addEventListener("click", closeLightbox);
+        backdrop?.addEventListener("click", closeLightbox);
+
+        document.addEventListener("keydown", (e) => {
+            if (!lightbox || lightbox.hidden) return;
+            if (e.key === "Escape") closeLightbox();
+            if (e.key === "ArrowLeft") openLightbox(activeIdx - 1);
+            if (e.key === "ArrowRight") openLightbox(activeIdx + 1);
+        });
+    });
+</script>
 </body>
 </html>

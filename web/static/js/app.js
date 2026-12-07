@@ -48,6 +48,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    document.addEventListener("click", (event) => {
+        if (event.target.closest("a, button, input, select, textarea, .js-open-booking")) return;
+        const card = event.target.closest(".js-room-card[data-href]");
+        if (card) {
+            window.location.href = card.dataset.href;
+        }
+    });
+
     const stage = document.getElementById("showcase-stage");
     if (stage) {
         const slides = Array.from(stage.querySelectorAll(".showcase-slide"));

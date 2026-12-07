@@ -34,10 +34,12 @@
 
 html {
     scroll-behavior: smooth;
+    overflow-x: clip;
 }
 
 body {
     margin: 0;
+    overflow-x: clip;
     font-family: var(--font-sans);
     font-size: 15.5px;
     line-height: 1.65;
@@ -632,9 +634,10 @@ p:last-child {
     display: flex;
     flex-direction: column;
     gap: 22px;
+    min-width: 0;
+    max-width: 100%;
 }
 
-/* Hero & Panels */
 .hero-card,
 .panel,
 .direction-box {
@@ -887,7 +890,6 @@ p:last-child {
     color: var(--ink-muted);
 }
 
-/* Responsive */
 @media (max-width: 1204px) {
     .hotel-showcase.is-compact {
         max-width: calc(100% - 44px);
@@ -930,6 +932,10 @@ p:last-child {
 }
 
 @media (max-width: 600px) {
+    .container {
+        padding: 0 16px;
+    }
+
     .header-inner {
         min-height: 64px;
     }
@@ -941,7 +947,7 @@ p:last-child {
     .hero-card,
     .panel,
     .direction-box {
-        padding: 22px 20px;
+        padding: 22px 18px;
     }
 
     .amenity-list {

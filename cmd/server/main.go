@@ -168,6 +168,9 @@ func main() {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		for i := range rooms {
+			booking.HydrateRoomPresentation(&rooms[i])
+		}
 
 		renderTemplate(w, r, "rooms.html", RoomsPageData{
 			NavPageData: buildNavData(r),
@@ -184,11 +187,12 @@ func main() {
 
 		rooms, err := bookingSvc.ListRooms()
 		if err == nil {
-			for _, rm := range rooms {
-				if rm.Slug == slug {
+			for i := range rooms {
+				if rooms[i].Slug == slug {
+					booking.HydrateRoomPresentation(&rooms[i])
 					renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
 						NavPageData: buildNavData(r),
-						Room:        rm,
+						Room:        rooms[i],
 					}, http.StatusOK)
 					return
 				}
@@ -197,6 +201,7 @@ func main() {
 
 		for _, rm := range booking.DefaultCatalogRooms() {
 			if rm.Slug == slug {
+				booking.HydrateRoomPresentation(&rm)
 				renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
 					NavPageData: buildNavData(r),
 					Room:        rm,

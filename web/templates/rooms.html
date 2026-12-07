@@ -73,21 +73,21 @@
         </div>
 
         {{range .Rooms}}
-        <article class="panel room-card">
+        <article class="panel room-card js-room-card" data-href="/rooms/{{.Slug}}">
             <div class="room-header">
-                <h2>{{.Name}}</h2>
+                <h2><a href="/rooms/{{.Slug}}" class="room-title-link">{{.Name}}</a></h2>
                 <span class="room-rate">&euro;{{printf "%.2f" .NightlyRate}} / night</span>
             </div>
-            <p class="room-description">
-                {{.Description}}
-            </p>
+
             <div class="room-meta">
                 <span class="room-capacity-pill">1&ndash;{{.Capacity}} Guests</span>
-                {{if .RoomNumber}}<span>Room {{.RoomNumber}}</span>{{end}}
-                <span>Private Bathroom</span>
-                <span>Air Conditioning</span>
-                <span>Free Wi-Fi</span>
+                {{range $i, $am := .Amenities}}
+                {{if lt $i 4}}
+                <span>{{$am.Label}}</span>
+                {{end}}
+                {{end}}
             </div>
+
             <div class="room-actions">
                 <a href="/rooms/{{.Slug}}" class="btn-outline room-link">Check the room</a>
                 <button
