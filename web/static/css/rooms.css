@@ -505,3 +505,39 @@
         height: 38px;
     }
 }
+
+.panel.room-card {
+    padding: 0;
+    overflow: hidden;
+}
+
+.panel.room-card {
+    padding: 0;
+    overflow: hidden;
+}
+
+.room-thumb-link {
+    display: block;
+    width: 100%;
+    line-height: 0;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-hairline);
+}
+
+.room-card-thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.room-card-body {
+    padding: 1.35rem 1.5rem 1.5rem;
+}
+
+@media (max-width: 640px) {
+    .room-card-body {
+        padding: 1.1rem 1.15rem 1.25rem;
+    }
+}

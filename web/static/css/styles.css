@@ -72,6 +72,13 @@ h2 {
     font-size: clamp(1.35rem, 2.1vw, 1.65rem);
 }
 
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
 p {
     margin: 0 0 1rem;
     color: var(--ink-secondary);
@@ -750,7 +757,6 @@ p:last-child {
     flex-shrink: 0;
 }
 
-/* Buttons */
 .btn-primary,
 .btn-outline {
     display: inline-flex;

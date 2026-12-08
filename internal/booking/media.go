@@ -16,7 +16,7 @@ var knownRoomFolders = []string{
 	"Superior Triple Room I",
 	"Superior Triple Room II",
 	"Triple Room with City View",
-	"Economic Twin Room",
+	"Economy Twin Room",
 	"Family Suite",
 }
 
@@ -51,7 +51,7 @@ var defaultAmenitiesByName = map[string][]string{
 		"Air Conditioning",
 		"Free Wi-Fi",
 	},
-	"Economic Twin Room": {
+	"Economy Twin Room": {
 		"Two Single Beds",
 		"Private Bathroom",
 		"Air Conditioning",

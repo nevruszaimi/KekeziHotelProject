@@ -73,34 +73,58 @@
         </div>
 
         {{range .Rooms}}
-        <article class="panel room-card js-room-card" data-href="/rooms/{{.Slug}}">
-            <div class="room-header">
-                <h2><a href="/rooms/{{.Slug}}" class="room-title-link">{{.Name}}</a></h2>
-                <span class="room-rate">&euro;{{printf "%.2f" .NightlyRate}} / night</span>
-            </div>
+        {{$room := .}}
+        {{$img := ""}}
+        {{if eq $room.Slug "standard-double-room"}}
+        {{$img = "/static/images/rooms/Standard Double Room/355450144.jpg"}}
+        {{else if eq $room.Slug "superior-triple-room-1"}}
+        {{$img = "/static/images/rooms/Superior Triple Room I/355450161.jpg"}}
+        {{else if eq $room.Slug "superior-triple-room-2"}}
+        {{$img = "/static/images/rooms/Superior Triple Room II/355449812.jpg"}}
+        {{else if eq $room.Slug "triple-room-city-view"}}
+        {{$img = "/static/images/rooms/Triple Room with City View/355450218.jpg"}}
+        {{else if eq $room.Slug "economy-twin-room"}}
+        {{$img = "/static/images/rooms/Economy Twin Room/464080223.jpg"}}
+        {{else if eq $room.Slug "family-suite"}}
+        {{$img = "/static/images/rooms/Family Suite/464090738.jpg"}}
+        {{end}}
 
-            <div class="room-meta">
-                <span class="room-capacity-pill">1&ndash;{{.Capacity}} Guests</span>
-                {{range $i, $am := .Amenities}}
-                {{if lt $i 4}}
-                <span>{{$am.Label}}</span>
-                {{end}}
-                {{end}}
-            </div>
+        <article class="panel room-card">
+            {{if $img}}
+            <a href="/rooms/{{$room.Slug}}" class="room-thumb-link" aria-label="View {{$room.Name}} photos">
+                <img src="{{$img}}" alt="{{$room.Name}}" class="room-card-thumb" loading="lazy" />
+            </a>
+            {{end}}
 
-            <div class="room-actions">
-                <a href="/rooms/{{.Slug}}" class="btn-outline room-link">Check the room</a>
-                <button
-                        type="button"
-                        class="btn-primary js-open-booking"
-                        data-room-id="{{.ID}}"
-                        data-room-slug="{{.Slug}}"
-                        data-room-name="{{.Name}}"
-                        data-room-capacity="{{.Capacity}}"
-                        data-room-rate="{{printf "%.2f" .NightlyRate}}"
-                >
-                Book the room
-                </button>
+            <div class="room-card-body">
+                <div class="room-header">
+                    <h2>{{$room.Name}}</h2>
+                    <span class="room-rate">&euro;{{printf "%.2f" $room.NightlyRate}} / night</span>
+                </div>
+                <p class="room-description">
+                    {{$room.Description}}
+                </p>
+                <div class="room-meta">
+                    <span class="room-capacity-pill">1&ndash;{{$room.Capacity}} Guests</span>
+                    {{if $room.RoomNumber}}<span>Room {{$room.RoomNumber}}</span>{{end}}
+                    {{range $room.Amenities}}
+                    <span>{{.Label}}</span>
+                    {{end}}
+                </div>
+                <div class="room-actions">
+                    <a href="/rooms/{{$room.Slug}}" class="btn-outline room-link">Check the room</a>
+                    <button
+                            type="button"
+                            class="btn-primary js-open-booking"
+                            data-room-id="{{$room.ID}}"
+                            data-room-slug="{{$room.Slug}}"
+                            data-room-name="{{$room.Name}}"
+                            data-room-capacity="{{$room.Capacity}}"
+                            data-room-rate="{{printf "%.2f" $room.NightlyRate}}"
+                    >
+                    Book the room
+                    </button>
+                </div>
             </div>
         </article>
         {{else}}
