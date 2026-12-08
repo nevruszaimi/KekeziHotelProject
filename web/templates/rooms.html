@@ -64,7 +64,7 @@
             <span class="badge">Accommodation</span>
             <h1>Rooms &amp; Suites</h1>
             <p class="lead">
-                Explore each room's capacity, nightly rate, amenities, and direct-booking options at Hotel SS KEKEZI.
+                Take a closer look at our rooms and suites—see what each space offers, check live availability, and reserve your stay directly with us.
             </p>
             <div class="hero-actions">
                 <a href="/" class="btn-outline">Back to Overview</a>
@@ -113,13 +113,17 @@
             <div class="room-card-body">
                 <div class="room-header">
                     <h2>{{$room.Name}}</h2>
-                    <span class="room-rate">&euro;{{printf "%.2f" $room.NightlyRate}} / night</span>
+                    <div class="room-rate-group">
+                        <span class="room-rate">&euro;{{printf "%.2f" $room.NightlyRate}} / night</span>
+                        <span class="room-rate-note">Breakfast included</span>
+                    </div>
                 </div>
                 <p class="room-description">
                     {{$room.Description}}
                 </p>
                 <div class="room-meta">
                     <span class="room-capacity-pill">1&ndash;{{$room.Capacity}} Guests</span>
+                    <span>Breakfast included</span>
                     {{if $area}}<span>{{$area}}</span>{{end}}
                     {{if $beds}}<span>{{$beds}}</span>{{end}}
                     {{range $room.Amenities}}
@@ -165,6 +169,53 @@
         {{end}}
     </section>
 
+    <section class="panel faq-panel" aria-labelledby="rooms-faq-title">
+        <div class="faq-head">
+            <span class="badge">Good to Know</span>
+            <h2 id="rooms-faq-title">Frequently Asked Questions</h2>
+            <p class="room-description">
+                A few quick answers to help you plan your stay at Hotel SS KEKEZI.
+            </p>
+        </div>
+
+        <div class="faq-list">
+            <details class="faq-item" open>
+                <summary>What are the check-in and check-out times?</summary>
+                <p>
+                    We welcome check-ins between <strong>12:30 and 21:30</strong>, and check-out is at <strong>10:30</strong> on your departure day. If you expect to arrive outside these hours, just leave a note when booking or message us ahead of time so we can arrange your arrival.
+                </p>
+            </details>
+
+            <details class="faq-item">
+                <summary>Is breakfast included in the room rate?</summary>
+                <p>
+                    Yes—daily breakfast is included with every room reservation at no extra charge.
+                </p>
+            </details>
+
+            <details class="faq-item">
+                <summary>Why book directly on our website?</summary>
+                <p>
+                    Booking directly connects you straight with us without third-party platform commissions, gives you live availability across all six rooms, and lets you send arrival notes or special requests directly with your reservation.
+                </p>
+            </details>
+
+            <details class="faq-item">
+                <summary>How does direct reservation confirmation work?</summary>
+                <p>
+                    Once you submit your dates and guest details, your booking request is logged immediately with a personal reservation ticket so you can track its status and message us directly if your plans change.
+                </p>
+            </details>
+
+            <details class="faq-item">
+                <summary>Are all rooms non-smoking and air-conditioned?</summary>
+                <p>
+                    Yes, all rooms are strictly non-smoking and include air conditioning, free Wi-Fi, and fresh linens and toiletries. Click <em>More amenities</em> on any room card to see its full list of facilities.
+                </p>
+            </details>
+        </div>
+    </section>
+
     <aside class="side-panel">
         <div class="direction-box">
             <div class="direction-header">
@@ -172,8 +223,7 @@
                 <h2>Direct Stay Info</h2>
             </div>
             <p class="direction-copy">
-                Check-in starts at 14:00 and check-out is at 11:00. Open the main map anytime to see the hotel pin or launch directions.
-            </p>
+                Check-in is open from 12:30 to 21:30, check-out is at 10:30, and breakfast is included every morning of your stay. Open the main map anytime to see the hotel pin or launch directions.            </p>
             <a href="/" class="btn-primary">Go to Hotel Map &amp; Directions</a>
         </div>
     </aside>

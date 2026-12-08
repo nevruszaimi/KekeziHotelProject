@@ -850,25 +850,6 @@ p:last-child {
     position: relative;
 }
 
-.map-placeholder {
-    text-align: center;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.map-placeholder strong {
-    font-family: var(--font-serif);
-    font-size: 1.2rem;
-    color: var(--brand-walnut);
-}
-
-.map-placeholder span {
-    font-size: 0.86rem;
-    color: var(--ink-muted);
-}
-
 .direction-status {
     margin-top: 14px;
     padding: 12px 14px;
@@ -1211,4 +1192,124 @@ p:last-child {
     height: 20px;
     color: var(--accent-brass);
     flex-shrink: 0;
+}
+
+.map-frame {
+    height: 260px;
+    min-height: 260px;
+    z-index: 1;
+}
+
+.map-frame.is-route-active {
+    height: 310px;
+    min-height: 310px;
+}
+
+.kekezi-hotel-pin .pin-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--brand-walnut);
+    color: var(--bg-surface);
+    border: 3px solid var(--bg-surface);
+    box-shadow: 0 4px 12px rgba(31, 29, 26, 0.32);
+    font-family: var(--font-serif);
+    font-size: 0.95rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kekezi-step-pin span {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-brass);
+    color: var(--bg-surface);
+    border: 2px solid var(--bg-surface);
+    box-shadow: 0 3px 8px rgba(31, 29, 26, 0.25);
+    font-size: 0.76rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.direction-steps-list {
+    list-style: none;
+    margin: 10px 0 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.direction-step-btn {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.direction-step-btn:hover {
+    border-color: var(--accent-brass);
+    background: var(--bg-page);
+}
+
+.direction-step-num {
+    flex-shrink: 0;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    background: var(--brand-walnut);
+    color: var(--bg-surface);
+    font-size: 0.74rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+}
+
+.direction-step-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.direction-step-text strong {
+    font-size: 0.86rem;
+    color: var(--brand-walnut);
+}
+
+.direction-step-text small {
+    font-size: 0.79rem;
+    line-height: 1.4;
+    color: var(--ink-secondary);
+}
+
+.direction-external-btn {
+    width: 100%;
+    font-size: 0.86rem;
+    padding: 9px 14px;
+}
+
+.leaflet-popup-content-wrapper {
+    border-radius: var(--radius-sm);
+    font-family: var(--font-sans);
+    color: var(--ink-primary);
+}
+
+.leaflet-popup-content {
+    margin: 10px 12px;
+    font-size: 0.85rem;
+    line-height: 1.4;
 }

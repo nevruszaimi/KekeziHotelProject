@@ -181,7 +181,7 @@ func DefaultRooms() []models.Room {
 			RoomNumber:  "301",
 			Description: "Spacious multi-bed suite accommodating up to five guests with generous living space, private bathroom, and climate control.",
 			Capacity:    5,
-			NightlyRate: 80.00,
+			NightlyRate: 75.00,
 			IsActive:    true,
 			Amenities: []models.RoomAmenity{
 				{Label: "Highlights: Free Wi-Fi"},

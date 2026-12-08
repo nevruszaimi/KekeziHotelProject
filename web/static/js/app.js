@@ -221,16 +221,448 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const directionsBtn = document.getElementById("get-directions-btn");
     const directionPanel = document.getElementById("direction-panel");
-    const hotelMap = document.getElementById("hotel-map");
+    const hotelMapEl = document.getElementById("hotel-map");
+    const stepsListEl = document.getElementById("direction-steps-list");
+    const externalMapsLink = document.getElementById("external-maps-link");
 
-    if (directionsBtn && directionPanel) {
-        directionsBtn.addEventListener("click", () => {
-            const isHidden = directionPanel.hidden;
-            directionPanel.hidden = !isHidden;
-            if (hotelMap) {
-                hotelMap.dataset.mode = isHidden ? "route" : "pin";
+    if (hotelMapEl && typeof L !== "undefined") {
+        const mapConfig = {
+            hotel: {
+                name: "Hotel SS KEKEZI",
+                subtitle: "Obelisku, Rruga e Zejtarëve · Check-in 12:30 – 21:30",
+                coords: [40.07417, 20.13806],
+                zoom: 17,
+            },
+            customWaypoints: [
+                [40.08165, 20.14195],
+                [40.07874, 20.13576],
+                [40.07625, 20.13655],
+                [40.07417, 20.13806],
+            ],
+            checkpoints: [
+                {
+                    step: 1,
+                    title: "Upper Town Bypass Turnoff",
+                    detail: "Follow the upper town road instead of turning into the Old Bazaar.",
+                    coords: [40.08165, 20.14195],
+                },
+                {
+                    step: 2,
+                    title: "Rruga e Zejtarëve Upper Approach",
+                    detail: "Continue along the wider drivable hillside road toward Obelisku.",
+                    coords: [40.07874, 20.13576],
+                },
+                {
+                    step: 3,
+                    title: "Obelisku Access",
+                    detail: "Keep right on the drivable stone street leading to the hotel.",
+                    coords: [40.07625, 20.13655],
+                },
+                {
+                    step: 4,
+                    title: "Hotel SS KEKEZI",
+                    detail: "Arrive at Obelisku, Rruga e Zejtarëve for check-in and parking.",
+                    coords: [40.07417, 20.13806],
+                },
+            ],
+        };
+
+        const leafletMap = L.map("hotel-map", {
+            scrollWheelZoom: false,
+        }).setView(mapConfig.hotel.coords, mapConfig.hotel.zoom);
+
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19,
+        }).addTo(leafletMap);
+
+        const hotelPin = L.divIcon({
+            className: "kekezi-hotel-pin",
+            html: `<div class="pin-badge">H</div>`,
+            iconSize: [34, 34],
+            iconAnchor: [17, 17],
+            popupAnchor: [0, -17],
+        });
+
+        const hotelMarker = L.marker(mapConfig.hotel.coords, { icon: hotelPin })
+            .addTo(leafletMap)
+            .bindPopup(
+                `<strong>${mapConfig.hotel.name}</strong><br><span>${mapConfig.hotel.subtitle}</span>`
+            )
+            .openPopup();
+
+        let routeHalo = null;
+        let routeLine = null;
+        let userHalo = null;
+        let userLine = null;
+        let userMarker = null;
+        let cachedRoadLatLngs = null;
+        let geoWatchId = null;
+        let lastRouteKey = "";
+        const stepMarkers = [];
+        let isRouteVisible = false;
+
+        let statusEl = document.getElementById("gps-route-status");
+        if (!statusEl && directionPanel) {
+            statusEl = document.createElement("p");
+            statusEl.id = "gps-route-status";
+            statusEl.className = "direction-copy";
+            directionPanel.insertBefore(statusEl, stepsListEl || externalMapsLink || null);
+        }
+
+        function setGpsStatus(text) {
+            if (statusEl) {
+                statusEl.textContent = text;
+            }
+        }
+
+        function updateExternalLink(userCoords = null) {
+            if (!externalMapsLink) return;
+            const [hLat, hLng] = mapConfig.hotel.coords;
+            if (userCoords) {
+                const [uLat, uLng] = userCoords;
+                const viaPoints = mapConfig.customWaypoints
+                    .slice(0, -1)
+                    .map(([wLat, wLng]) => `${wLat},${wLng}`)
+                    .join("|");
+                externalMapsLink.href = `https://www.google.com/maps/dir/?api=1&origin=${uLat},${uLng}&destination=${hLat},${hLng}&waypoints=${encodeURIComponent(viaPoints)}&travelmode=driving`;
+            } else {
+                const viaPoints = mapConfig.customWaypoints
+                    .slice(1, -1)
+                    .map(([wLat, wLng]) => `${wLat},${wLng}`)
+                    .join("|");
+                externalMapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${hLat},${hLng}&waypoints=${encodeURIComponent(viaPoints)}&travelmode=driving`;
+            }
+        }
+
+        updateExternalLink();
+
+        function calculateDistance(a, b) {
+            const R = 6371000;
+            const lat1 = (a[0] * Math.PI) / 180;
+            const lat2 = (b[0] * Math.PI) / 180;
+            const dLat = ((b[0] - a[0]) * Math.PI) / 180;
+            const dLng = ((b[1] - a[1]) * Math.PI) / 180;
+            const h =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            return R * (2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)));
+        }
+
+        function formatDistance(meters) {
+            if (!Number.isFinite(meters) || meters <= 0) return "";
+            if (meters < 1000) {
+                return `${Math.round(meters)} m`;
+            }
+            return `${(meters / 1000).toFixed(1)} km`;
+        }
+
+        function findNearestWaypoint(userCoords) {
+            let nearestIndex = 0;
+            let nearestDistance = Infinity;
+            mapConfig.customWaypoints.forEach((point, index) => {
+                const d = calculateDistance(userCoords, point);
+                if (d < nearestDistance) {
+                    nearestDistance = d;
+                    nearestIndex = index;
+                }
+            });
+            return nearestIndex;
+        }
+
+        async function resolveCustomRouteGeometry() {
+            if (cachedRoadLatLngs) return cachedRoadLatLngs;
+            try {
+                const coordParam = mapConfig.customWaypoints
+                    .map(([lat, lng]) => `${lng},${lat}`)
+                    .join(";");
+                const res = await fetch(
+                    `https://router.project-osrm.org/route/v1/driving/${coordParam}?overview=full&geometries=geojson`
+                );
+                if (res.ok) {
+                    const data = await res.json();
+                    const coords = data?.routes?.[0]?.geometry?.coordinates;
+                    if (Array.isArray(coords) && coords.length > 1) {
+                        cachedRoadLatLngs = coords.map(([lng, lat]) => [lat, lng]);
+                        return cachedRoadLatLngs;
+                    }
+                }
+            } catch (_) {}
+            cachedRoadLatLngs = mapConfig.customWaypoints;
+            return cachedRoadLatLngs;
+        }
+
+        function renderStepList() {
+            if (!stepsListEl) return;
+            stepsListEl.innerHTML = "";
+
+            mapConfig.checkpoints.forEach((cp, index) => {
+                const isDestination = index === mapConfig.checkpoints.length - 1;
+                let marker = hotelMarker;
+
+                if (!isDestination) {
+                    const stepPin = L.divIcon({
+                        className: "kekezi-step-pin",
+                        html: `<span>${cp.step}</span>`,
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12],
+                        popupAnchor: [0, -12],
+                    });
+
+                    marker = L.marker(cp.coords, { icon: stepPin })
+                        .addTo(leafletMap)
+                        .bindPopup(`<strong>Step ${cp.step}: ${cp.title}</strong><br><span>${cp.detail}</span>`);
+                    stepMarkers.push(marker);
+                }
+
+                const li = document.createElement("li");
+                li.innerHTML = `
+                    <button type="button" class="direction-step-btn">
+                        <span class="direction-step-num">${cp.step}</span>
+                        <span class="direction-step-text">
+                            <strong>${cp.title}</strong>
+                            <small>${cp.detail}</small>
+                        </span>
+                    </button>
+                `;
+                li.querySelector("button").addEventListener("click", () => {
+                    leafletMap.flyTo(cp.coords, 17, { duration: 0.65 });
+                    marker.openPopup();
+                });
+                stepsListEl.appendChild(li);
+            });
+        }
+
+        async function drawCustomRoute() {
+            const latLngs = await resolveCustomRouteGeometry();
+            if (!isRouteVisible) return;
+
+            if (!routeHalo) {
+                routeHalo = L.polyline(latLngs, {
+                    color: "#FCFBF8",
+                    weight: 7,
+                    opacity: 0.92,
+                    lineCap: "round",
+                    lineJoin: "round",
+                }).addTo(leafletMap);
+            }
+            if (!routeLine) {
+                routeLine = L.polyline(latLngs, {
+                    color: "#3A2C22",
+                    weight: 4,
+                    opacity: 0.95,
+                    dashArray: "8, 7",
+                    lineCap: "round",
+                    lineJoin: "round",
+                }).addTo(leafletMap);
+            }
+            if (stepsListEl && !stepsListEl.children.length) {
+                renderStepList();
+            }
+        }
+
+        async function buildGuestRoute(userLat, userLng) {
+            const waypointIndex = findNearestWaypoint([userLat, userLng]);
+            const routePoints = [
+                [userLat, userLng],
+                ...mapConfig.customWaypoints.slice(waypointIndex),
+            ];
+
+            try {
+                const coordString = routePoints
+                    .map(([lat, lng]) => `${lng},${lat}`)
+                    .join(";");
+                const res = await fetch(
+                    `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=geojson`
+                );
+                if (res.ok) {
+                    const data = await res.json();
+                    const coords = data?.routes?.[0]?.geometry?.coordinates;
+                    if (Array.isArray(coords) && coords.length > 1) {
+                        return {
+                            latLngs: coords.map(([lng, lat]) => [lat, lng]),
+                            distanceMeters: Number(data?.routes?.[0]?.distance) || 0,
+                            durationSec: Number(data?.routes?.[0]?.duration) || 0,
+                        };
+                    }
+                }
+            } catch (_) {}
+
+            return {
+                latLngs: routePoints,
+                distanceMeters: calculateDistance([userLat, userLng], mapConfig.hotel.coords),
+                durationSec: 0,
+            };
+        }
+
+        function setUserPolyline(latLngs) {
+            if (!userHalo) {
+                userHalo = L.polyline(latLngs, {
+                    color: "#FCFBF8",
+                    weight: 8,
+                    opacity: 0.9,
+                    lineCap: "round",
+                    lineJoin: "round",
+                }).addTo(leafletMap);
+            } else {
+                userHalo.setLatLngs(latLngs);
+            }
+
+            if (!userLine) {
+                userLine = L.polyline(latLngs, {
+                    color: "#2563EB",
+                    weight: 4.5,
+                    opacity: 0.95,
+                    lineCap: "round",
+                    lineJoin: "round",
+                }).addTo(leafletMap);
+            } else {
+                userLine.setLatLngs(latLngs);
+            }
+        }
+
+        async function applyUserGps(coords, shouldFitBounds = false) {
+            if (!isRouteVisible) return;
+            const [lat, lng] = coords;
+            updateExternalLink([lat, lng]);
+
+            if (!userMarker) {
+                userMarker = L.circleMarker([lat, lng], {
+                    radius: 8,
+                    color: "#FCFBF8",
+                    weight: 2.5,
+                    fillColor: "#2563EB",
+                    fillOpacity: 1,
+                })
+                    .addTo(leafletMap)
+                    .bindPopup("<strong>Your Live GPS Location</strong>");
+            } else {
+                userMarker.setLatLng([lat, lng]);
+            }
+
+            const routeKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+            if (routeKey !== lastRouteKey) {
+                lastRouteKey = routeKey;
+                const built = await buildGuestRoute(lat, lng);
+                if (!isRouteVisible) return;
+                setUserPolyline(built.latLngs);
+
+                const distLabel = formatDistance(
+                    built.distanceMeters || calculateDistance([lat, lng], mapConfig.hotel.coords)
+                );
+                const mins = built.durationSec ? Math.max(1, Math.round(built.durationSec / 60)) : 0;
+                if (mins > 0 && distLabel) {
+                    setGpsStatus(`Live GPS active · ${distLabel} (~${mins} min drive) via recommended approach.`);
+                } else if (distLabel) {
+                    setGpsStatus(`Live GPS active · ${distLabel} to Hotel SS KEKEZI via recommended approach.`);
+                } else {
+                    setGpsStatus("Live GPS active · Following recommended approach to Hotel SS KEKEZI.");
+                }
+            }
+
+            if (shouldFitBounds && userLine && userLine.getBounds().isValid()) {
+                leafletMap.fitBounds(userLine.getBounds(), { padding: [30, 30] });
+            }
+        }
+
+        function stopGpsWatch() {
+            if (geoWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(geoWatchId);
+                geoWatchId = null;
+            }
+            lastRouteKey = "";
+        }
+
+        async function showRoute() {
+            hotelMapEl.classList.add("is-route-active");
+            hotelMapEl.dataset.mode = "route";
+            if (directionPanel) directionPanel.hidden = false;
+            if (directionsBtn) directionsBtn.textContent = "Hide Approach Route";
+            isRouteVisible = true;
+            leafletMap.invalidateSize();
+
+            await drawCustomRoute();
+
+            if (!navigator.geolocation) {
+                setGpsStatus("GPS is not supported on this browser. Showing recommended approach route.");
+                if (routeLine && routeLine.getBounds().isValid()) {
+                    leafletMap.fitBounds(routeLine.getBounds(), { padding: [26, 26] });
+                }
+                return;
+            }
+
+            setGpsStatus("Requesting GPS location permission...");
+            let hasCenteredOnce = false;
+
+            stopGpsWatch();
+            geoWatchId = navigator.geolocation.watchPosition(
+                async (pos) => {
+                    const centerNow = !hasCenteredOnce;
+                    hasCenteredOnce = true;
+                    await applyUserGps([pos.coords.latitude, pos.coords.longitude], centerNow);
+                },
+                (err) => {
+                    if (err && err.code === 1) {
+                        setGpsStatus("Location permission denied. Showing recommended approach route to the hotel.");
+                    } else {
+                        setGpsStatus("Unable to read live GPS right now. Showing recommended approach route.");
+                    }
+                    if (routeLine && routeLine.getBounds().isValid()) {
+                        leafletMap.fitBounds(routeLine.getBounds(), { padding: [26, 26] });
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+            );
+        }
+
+        function hideRoute() {
+            stopGpsWatch();
+            if (routeHalo) {
+                leafletMap.removeLayer(routeHalo);
+                routeHalo = null;
+            }
+            if (routeLine) {
+                leafletMap.removeLayer(routeLine);
+                routeLine = null;
+            }
+            if (userHalo) {
+                leafletMap.removeLayer(userHalo);
+                userHalo = null;
+            }
+            if (userLine) {
+                leafletMap.removeLayer(userLine);
+                userLine = null;
+            }
+            if (userMarker) {
+                leafletMap.removeLayer(userMarker);
+                userMarker = null;
+            }
+            while (stepMarkers.length) {
+                const m = stepMarkers.pop();
+                leafletMap.removeLayer(m);
+            }
+            if (stepsListEl) stepsListEl.innerHTML = "";
+
+            updateExternalLink();
+            hotelMapEl.classList.remove("is-route-active");
+            hotelMapEl.dataset.mode = "pin";
+            if (directionPanel) directionPanel.hidden = true;
+            if (directionsBtn) directionsBtn.textContent = "Get Direction to the Hotel";
+
+            isRouteVisible = false;
+            leafletMap.invalidateSize();
+            leafletMap.setView(mapConfig.hotel.coords, mapConfig.hotel.zoom);
+        }
+
+        directionsBtn?.addEventListener("click", () => {
+            if (isRouteVisible) {
+                hideRoute();
+            } else {
+                showRoute();
             }
         });
+
+        window.addEventListener("beforeunload", stopGpsWatch);
     }
 
     const header = document.getElementById("site-header");

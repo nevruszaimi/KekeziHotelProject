@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hotel SS KEKEZI — Official Website</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
+    <link
+            rel="stylesheet"
+            href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+            integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+            crossorigin=""
+    />
 </head>
 <body id="top">
 <header class="site-header is-blended" id="site-header">
@@ -134,7 +140,7 @@
             <button type="button" class="showcase-dot" data-target="2" aria-label="Slide 3"></button>
         </div>
     </div>
-</section>>
+</section>
 
 <main class="container main-layout">
     <section class="hotel-content">
@@ -181,9 +187,12 @@
                     </svg>
                 </li>
                 <li>
-                    <span>Airport shuttle</span>
-                    <svg class="facility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+                    <span>Terrace</span>
+                    <svg class="facility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9Z" />
+                        <path d="M12 12v9" />
+                        <path d="M8 21h8" />
+                        <path d="M4 17h16" />
                     </svg>
                 </li>
                 <li>
@@ -242,22 +251,29 @@
                 <h2>Hotel Location &amp; Directions</h2>
             </div>
             <p class="direction-copy">
-                See where the hotel sits on the map, or launch guided directions when you are ready to head over.
+                See where the hotel sits on the map, or toggle the recommended approach route when you are ready to head over.
             </p>
 
             <button type="button" id="get-directions-btn" class="btn-primary">
                 Get Direction to the Hotel
             </button>
 
-            <div id="hotel-map" class="map-frame" data-mode="pin">
-                <div class="map-placeholder">
-                    <strong>Always-On Hotel Map</strong>
-                    <span>Pin centered on Hotel SS KEKEZI</span>
-                </div>
-            </div>
+            <div id="hotel-map" class="map-frame" data-mode="pin"></div>
 
             <div id="direction-panel" class="direction-status" hidden>
-                Guided route mode active. Custom path, visual turn checkpoints, and live GPS tracking will mount here.
+                <strong id="direction-route-title">Recommended Approach Route</strong>
+                <ol id="direction-steps-list" class="direction-steps-list"></ol>
+                <a
+                        id="external-maps-link"
+                        class="btn-outline direction-external-btn"
+                        href="https://www.google.com/maps/dir/?api=1&destination=40.07417,20.13806"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                >
+                    Open in Google Maps
+                </a>
+                    Open in Google Maps
+                </a>
             </div>
         </div>
     </aside>
@@ -270,6 +286,11 @@
     </div>
 </footer>
 
+<script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""
+></script>
 <script src="/static/js/app.js"></script>
 </body>
 </html>
