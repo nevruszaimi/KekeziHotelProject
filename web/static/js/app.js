@@ -4,6 +4,84 @@ document.addEventListener("DOMContentLoaded", () => {
     const drawer = document.getElementById("nav-drawer");
     const backdrop = document.getElementById("nav-drawer-backdrop");
 
+    const amenitiesModal = document.getElementById("amenities-modal");
+    const amenitiesBackdrop = document.getElementById("amenities-modal-backdrop");
+    const amenitiesTitle = document.getElementById("amenities-modal-title");
+    const amenitiesSections = document.getElementById("amenities-modal-sections");
+    const amenitiesClose = document.getElementById("amenities-modal-close");
+
+    function closeAmenitiesModal() {
+        if (amenitiesModal) amenitiesModal.hidden = true;
+        if (amenitiesBackdrop) amenitiesBackdrop.hidden = true;
+    }
+
+    function renderGroupedAmenities(rawAmenities) {
+        if (!amenitiesSections) return;
+        amenitiesSections.innerHTML = "";
+
+        const groups = new Map();
+        String(rawAmenities || "")
+            .split("||")
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+            .forEach((entry) => {
+                const colonIdx = entry.indexOf(":");
+                let groupName = "Other";
+                let itemLabel = entry;
+
+                if (colonIdx > 0) {
+                    const candidateGroup = entry.slice(0, colonIdx).trim();
+                    if (candidateGroup.toLowerCase() === "highlights") return;
+                    groupName = candidateGroup || "Other";
+                    itemLabel = entry.slice(colonIdx + 1).trim();
+                }
+
+                if (!itemLabel) return;
+
+                if (!groups.has(groupName)) {
+                    groups.set(groupName, []);
+                }
+                groups.get(groupName).push(itemLabel);
+            });
+
+        groups.forEach((items, groupName) => {
+            const section = document.createElement("section");
+            section.className = "amenities-group";
+
+            const heading = document.createElement("h3");
+            heading.className = "amenities-group-title";
+            heading.textContent = groupName;
+            section.appendChild(heading);
+
+            const ul = document.createElement("ul");
+            ul.className = "amenities-group-list";
+            items.forEach((label) => {
+                const li = document.createElement("li");
+                li.textContent = label;
+                ul.appendChild(li);
+            });
+            section.appendChild(ul);
+
+            amenitiesSections.appendChild(section);
+        });
+    }
+
+    document.addEventListener("click", (event) => {
+        const opener = event.target.closest(".js-open-amenities");
+        if (!opener || !amenitiesModal || !amenitiesBackdrop) return;
+
+        event.preventDefault();
+        const roomName = opener.dataset.roomName || "Room Amenities";
+        if (amenitiesTitle) amenitiesTitle.textContent = roomName;
+        renderGroupedAmenities(opener.dataset.amenities || "");
+
+        amenitiesModal.hidden = false;
+        amenitiesBackdrop.hidden = false;
+    });
+
+    amenitiesClose?.addEventListener("click", closeAmenitiesModal);
+    amenitiesBackdrop?.addEventListener("click", closeAmenitiesModal);
+
     function setDrawerOpen(open) {
         if (!drawer || !backdrop || !toggleBtn) return;
         toggleBtn.setAttribute("aria-expanded", String(open));
@@ -44,12 +122,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
+            if (amenitiesModal && !amenitiesModal.hidden) {
+                closeAmenitiesModal();
+                return;
+            }
             setDrawerOpen(false);
         }
     });
 
     document.addEventListener("click", (event) => {
-        if (event.target.closest("a, button, input, select, textarea, .js-open-booking")) return;
+        if (event.target.closest("a, button, input, select, textarea, .js-open-booking, .js-open-amenities")) return;
         const card = event.target.closest(".js-room-card[data-href]");
         if (card) {
             window.location.href = card.dataset.href;

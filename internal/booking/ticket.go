@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"KekeziHotelProject/internal/catalog"
 	"KekeziHotelProject/internal/models"
 )
 
@@ -145,7 +146,7 @@ func (s *Service) GetBookingByTicketToken(token string) (*models.Booking, *model
 
 	var rm models.Room
 	if err := s.db.First(&rm, b.RoomID).Error; err != nil {
-		for _, fallback := range DefaultCatalogRooms() {
+		for _, fallback := range catalog.DefaultRooms() {
 			if fallback.ID == b.RoomID {
 				rm = fallback
 				break

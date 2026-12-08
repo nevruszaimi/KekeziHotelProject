@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"KekeziHotelProject/internal/auth"
+	"KekeziHotelProject/internal/catalog"
 	"KekeziHotelProject/internal/models"
 )
 
@@ -241,14 +242,16 @@ func (s *Service) HandleCreateReservationWithAuth(authMgr *auth.Manager) http.Ha
 		var room models.Room
 		err := s.db.Where("slug = ?", slug).First(&room).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			for _, fallback := range DefaultCatalogRooms() {
+			for _, fallback := range catalog.DefaultRooms() {
 				if fallback.Slug == slug {
 					room = models.Room{
 						Name:        fallback.Name,
 						Slug:        fallback.Slug,
+						RoomNumber:  fallback.RoomNumber,
 						Description: fallback.Description,
 						Capacity:    fallback.Capacity,
 						NightlyRate: fallback.NightlyRate,
+						IsActive:    fallback.IsActive,
 					}
 					if createErr := s.db.Where("slug = ?", slug).FirstOrCreate(&room).Error; createErr != nil {
 						writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to initialize room"})

@@ -46,6 +46,28 @@
     </nav>
 </aside>
 
+{{$beds := ""}}
+{{$area := ""}}
+{{if eq .Room.Slug "standard-double-room"}}
+{{$beds = "Double Bed"}}
+{{$area = "20 m²"}}
+{{else if eq .Room.Slug "superior-triple-room-1"}}
+{{$beds = "Up to 3 Beds + Sofa bed"}}
+{{$area = "25 m²"}}
+{{else if eq .Room.Slug "superior-triple-room-2"}}
+{{$beds = "Up to 3 Beds + Sofa bed"}}
+{{$area = "24 m²"}}
+{{else if eq .Room.Slug "triple-room-city-view"}}
+{{$beds = "Up to 3 Beds + Sofa bed"}}
+{{$area = "28 m²"}}
+{{else if eq .Room.Slug "economy-twin-room"}}
+{{$beds = "Two Twin Beds"}}
+{{$area = "14 m²"}}
+{{else if eq .Room.Slug "family-suite"}}
+{{$beds = "Multi-Bed Suite + Sofa bed"}}
+{{$area = "48 m²"}}
+{{end}}
+
 <main class="container main-layout">
     <section class="hotel-content">
         <article class="panel room-detail-info">
@@ -61,9 +83,25 @@
 
             <div class="room-meta">
                 <span class="room-capacity-pill">1&ndash;{{.Room.Capacity}} Guests</span>
-                {{if .Room.RoomNumber}}<span>Room {{.Room.RoomNumber}}</span>{{end}}
+                {{if $area}}<span>{{$area}}</span>{{end}}
+                {{if $beds}}<span>{{$beds}}</span>{{end}}
                 {{range .Room.Amenities}}
-                <span>{{.Label}}</span>
+                {{if eq .Label "Highlights: Free Wi-Fi"}}<span>Free Wi-Fi</span>{{end}}
+                {{if eq .Label "View: Landmark view"}}<span>Landmark view</span>{{end}}
+                {{if eq .Label "View: City view"}}<span>City view</span>{{end}}
+                {{if eq .Label "Facilities: Air conditioning"}}<span>Air conditioning</span>{{end}}
+                {{if eq .Label "Facilities: Flat-screen TV"}}<span>Flat-screen TV</span>{{end}}
+                {{if eq .Label "Facilities: Soundproofing"}}<span>Soundproofing</span>{{end}}
+                {{end}}
+                {{if .Room.Amenities}}
+                <button
+                        type="button"
+                        class="amenities-more-btn js-open-amenities"
+                        data-room-name="{{.Room.Name}}"
+                        data-amenities="{{range $i, $a := .Room.Amenities}}{{if $i}}||{{end}}{{$a.Label}}{{end}}"
+                >
+                    More amenities
+                </button>
                 {{end}}
             </div>
 
@@ -168,6 +206,32 @@
         {{end}}
     </div>
     {{end}}
+</div>
+
+<div class="booking-modal-backdrop" id="amenities-modal-backdrop" hidden></div>
+<div
+        class="booking-modal amenities-modal"
+        id="amenities-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="amenities-modal-title"
+        hidden
+>
+    <div class="booking-modal-head">
+        <div>
+            <span class="badge">Amenities &amp; Facilities</span>
+            <h2 id="amenities-modal-title">Room Amenities</h2>
+        </div>
+        <button
+                type="button"
+                class="booking-modal-close"
+                id="amenities-modal-close"
+                aria-label="Close amenities modal"
+        >
+            &times;
+        </button>
+    </div>
+    <div class="amenities-modal-sections" id="amenities-modal-sections"></div>
 </div>
 
 <div class="booking-modal-backdrop" id="booking-modal-backdrop" hidden></div>
@@ -338,7 +402,7 @@
         const nextBtn = document.getElementById("room-slide-next");
 
         const lightbox = document.getElementById("photo-lightbox");
-        const backdrop = document.getElementById("photo-lightbox-backdrop");
+        const lbBackdrop = document.getElementById("photo-lightbox-backdrop");
         const lbImg = document.getElementById("photo-lightbox-img");
         const lbCounter = document.getElementById("photo-lightbox-counter");
         const lbClose = document.getElementById("photo-lightbox-close");
@@ -388,18 +452,18 @@
         }
 
         function openLightbox(index) {
-            if (!lightbox || !backdrop || !lbImg || !slides.length) return;
+            if (!lightbox || !lbBackdrop || !lbImg || !slides.length) return;
             const targetIdx = ((index % slides.length) + slides.length) % slides.length;
             selectSlide(targetIdx, true);
             const src = getSlideSrc(targetIdx);
             if (src) lbImg.src = src;
             lightbox.hidden = false;
-            backdrop.hidden = false;
+            lbBackdrop.hidden = false;
         }
 
         function closeLightbox() {
             if (lightbox) lightbox.hidden = true;
-            if (backdrop) backdrop.hidden = true;
+            if (lbBackdrop) lbBackdrop.hidden = true;
         }
 
         let scrollTicking = false;
@@ -459,7 +523,7 @@
         lbPrev?.addEventListener("click", () => openLightbox(activeIdx - 1));
         lbNext?.addEventListener("click", () => openLightbox(activeIdx + 1));
         lbClose?.addEventListener("click", closeLightbox);
-        backdrop?.addEventListener("click", closeLightbox);
+        lbBackdrop?.addEventListener("click", closeLightbox);
 
         document.addEventListener("keydown", (e) => {
             if (!lightbox || lightbox.hidden) return;

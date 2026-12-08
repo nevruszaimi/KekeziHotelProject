@@ -14,6 +14,7 @@ import (
 
 	"KekeziHotelProject/internal/auth"
 	"KekeziHotelProject/internal/booking"
+	"KekeziHotelProject/internal/catalog"
 	"KekeziHotelProject/internal/database"
 	"KekeziHotelProject/internal/ical"
 	"KekeziHotelProject/internal/models"
@@ -199,7 +200,7 @@ func main() {
 			}
 		}
 
-		for _, rm := range booking.DefaultCatalogRooms() {
+		for _, rm := range catalog.DefaultRooms() {
 			if rm.Slug == slug {
 				booking.HydrateRoomPresentation(&rm)
 				renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
@@ -338,7 +339,7 @@ func main() {
 		for _, rm := range rooms {
 			roomByID[rm.ID] = rm
 		}
-		for _, fb := range booking.DefaultCatalogRooms() {
+		for _, fb := range catalog.DefaultRooms() {
 			if _, exists := roomByID[fb.ID]; !exists {
 				roomByID[fb.ID] = fb
 			}

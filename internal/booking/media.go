@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"KekeziHotelProject/internal/catalog"
 	"KekeziHotelProject/internal/models"
 )
 
@@ -18,54 +19,6 @@ var knownRoomFolders = []string{
 	"Triple Room with City View",
 	"Economy Twin Room",
 	"Family Suite",
-}
-
-var defaultAmenitiesByName = map[string][]string{
-	"Standard Double Room": {
-		"Double Bed",
-		"Private Bathroom",
-		"Air Conditioning",
-		"Free Wi-Fi",
-		"Flat-Screen TV",
-	},
-	"Superior Triple Room I": {
-		"Up to 3 Guests",
-		"Private Bathroom",
-		"Air Conditioning",
-		"Free Wi-Fi",
-		"Seating Area",
-		"Flat-Screen TV",
-	},
-	"Superior Triple Room II": {
-		"Up to 3 Guests",
-		"Private Bathroom",
-		"Air Conditioning",
-		"Free Wi-Fi",
-		"Work Desk",
-		"Flat-Screen TV",
-	},
-	"Triple Room with City View": {
-		"City View",
-		"Up to 3 Guests",
-		"Private Bathroom",
-		"Air Conditioning",
-		"Free Wi-Fi",
-	},
-	"Economy Twin Room": {
-		"Two Single Beds",
-		"Private Bathroom",
-		"Air Conditioning",
-		"Free Wi-Fi",
-		"Compact Layout",
-	},
-	"Family Suite": {
-		"Spacious Family Layout",
-		"Private Bathroom",
-		"Air Conditioning",
-		"Free Wi-Fi",
-		"Lounge / Seating Area",
-		"Flat-Screen TV",
-	},
 }
 
 func isImageFile(name string) bool {
@@ -195,32 +148,31 @@ func LoadFolderImagesForRoom(room models.Room) []models.RoomImage {
 }
 
 func DefaultAmenitiesForRoom(room models.Room) []models.RoomAmenity {
-	labels, ok := defaultAmenitiesByName[strings.TrimSpace(room.Name)]
-	if !ok {
-		for k, v := range defaultAmenitiesByName {
-			if strings.EqualFold(k, strings.TrimSpace(room.Name)) {
-				labels = v
-				ok = true
-				break
+	trimmedSlug := strings.TrimSpace(room.Slug)
+	trimmedName := strings.TrimSpace(room.Name)
+
+	for _, r := range catalog.DefaultRooms() {
+		if (trimmedSlug != "" && strings.EqualFold(r.Slug, trimmedSlug)) ||
+			(trimmedName != "" && strings.EqualFold(r.Name, trimmedName)) {
+			out := make([]models.RoomAmenity, 0, len(r.Amenities))
+			for _, a := range r.Amenities {
+				out = append(out, models.RoomAmenity{
+					RoomID: room.ID,
+					Label:  a.Label,
+				})
 			}
-		}
-	}
-	if !ok {
-		labels = []string{
-			"Private Bathroom",
-			"Air Conditioning",
-			"Free Wi-Fi",
+			return out
 		}
 	}
 
-	out := make([]models.RoomAmenity, 0, len(labels))
-	for _, lbl := range labels {
-		out = append(out, models.RoomAmenity{
-			RoomID: room.ID,
-			Label:  lbl,
-		})
+	return []models.RoomAmenity{
+		{RoomID: room.ID, Label: "Private Bathroom: Free toiletries"},
+		{RoomID: room.ID, Label: "Private Bathroom: Shower"},
+		{RoomID: room.ID, Label: "Private Bathroom: Toilet"},
+		{RoomID: room.ID, Label: "Facilities: Air conditioning"},
+		{RoomID: room.ID, Label: "Facilities: Hand sanitizer"},
+		{RoomID: room.ID, Label: "Smoking: No smoking"},
 	}
-	return out
 }
 
 func HydrateRoomPresentation(room *models.Room) {

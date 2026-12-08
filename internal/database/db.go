@@ -30,6 +30,8 @@ func Connect() (*gorm.DB, error) {
 	if err := db.AutoMigrate(
 		&models.User{},
 		&models.Room{},
+		&models.RoomAmenity{},
+		&models.RoomImage{},
 		&models.Booking{},
 		&models.AvailabilityBlock{},
 		&models.ArrivalState{},

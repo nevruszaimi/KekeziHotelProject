@@ -32,7 +32,16 @@ func NewService(db *gorm.DB) *Service {
 
 func (s *Service) ListRooms() ([]models.Room, error) {
 	var rooms []models.Room
-	if err := s.db.Order("id ASC").Find(&rooms).Error; err != nil {
+	err := s.db.
+		Preload("Images", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, id ASC")
+		}).
+		Preload("Amenities", func(db *gorm.DB) *gorm.DB {
+			return db.Order("id ASC")
+		}).
+		Order("id ASC").
+		Find(&rooms).Error
+	if err != nil {
 		return nil, err
 	}
 	return rooms, nil
