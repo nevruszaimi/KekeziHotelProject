@@ -77,7 +77,7 @@
                     <h1>{{.Room.Name}}</h1>
                 </div>
                 <div class="room-rate-group">
-                    <span class="room-rate">&euro;{{printf "%.2f" $room.NightlyRate}} / night</span>
+                    <span class="room-rate">&euro;{{printf "%.2f" .Room.NightlyRate}} / night</span>
                     <span class="room-rate-note">Breakfast included</span>
                 </div>
             </div>
@@ -85,8 +85,7 @@
             <p class="room-description">{{.Room.Description}}</p>
 
             <div class="room-meta">
-                <span class="room-capacity-pill">1&ndash;{{$room.Capacity}} Guests</span>
-                <span>Breakfast included</span>
+                <span class="room-capacity-pill">1&ndash;{{.Room.Capacity}} Guests</span>                <span>Breakfast included</span>
                 {{if $area}}<span>{{$area}}</span>{{end}}
                 {{if $beds}}<span>{{$beds}}</span>{{end}}
                 {{range .Room.Amenities}}
@@ -176,7 +175,7 @@
             </div>
             <p class="direction-copy">
                 Check-in is open from 12:30 to 21:30, check-out is at 10:30, and breakfast is included every morning of your stay. Open the main map anytime to see the hotel pin or launch directions.            </p>
-            <a href="/" class="btn-primary">Go to Hotel Map &amp; Directions</a>
+            <a href="/#hotel-map" class="btn-primary">Go to Hotel Map &amp; Directions</a>
         </div>
     </aside>
 </main>

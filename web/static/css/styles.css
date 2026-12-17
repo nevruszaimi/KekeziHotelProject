@@ -95,19 +95,16 @@ p:last-child {
     padding: 0 22px;
 }
 
-/* Header: Blended Inside Full-Screen Photo at Top -> Separate Sticky Bar on Scroll */
 .site-header {
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(252, 251, 248, 0.94);
-    backdrop-filter: blur(10px);
+    background: rgba(252, 251, 248, 0.96);
     border-bottom: 1px solid var(--border-hairline);
     transition:
-            background-color 0.35s ease,
-            border-color 0.35s ease,
-            backdrop-filter 0.35s ease,
-            box-shadow 0.35s ease;
+            background-color 0.32s ease,
+            border-color 0.32s ease,
+            box-shadow 0.32s ease;
 }
 
 .site-header.is-blended {
@@ -121,7 +118,6 @@ p:last-child {
             rgba(24, 19, 15, 0.24) 65%,
             rgba(24, 19, 15, 0) 100%
     );
-    backdrop-filter: none;
     border-bottom-color: transparent;
     box-shadow: none;
 }
@@ -259,13 +255,11 @@ p:last-child {
     transform: translateY(-7px) rotate(-45deg);
 }
 
-/* Slide-Out Side Navigation Drawer */
 .nav-drawer-backdrop {
     position: fixed;
     inset: 0;
     z-index: 55;
     background: rgba(31, 29, 26, 0.44);
-    backdrop-filter: blur(2px);
     opacity: 0;
     transition: opacity 0.24s ease;
 }
@@ -281,9 +275,7 @@ p:last-child {
     z-index: 60;
     width: min(320px, 86vw);
     height: 100vh;
-    background: rgba(252, 251, 248, 1);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--bg-surface);
     border-left: 1px solid var(--border-strong);
     box-shadow: var(--shadow-drawer);
     padding: 24px 22px;
@@ -374,7 +366,6 @@ p:last-child {
     margin: 4px 0 0;
 }
 
-/* Full-Screen Opening Showcase -> Collapses Into Contained Card on Scroll */
 .hotel-showcase {
     position: relative;
     width: 100%;
@@ -386,19 +377,22 @@ p:last-child {
     border-bottom-color: var(--border-strong);
     box-shadow: none;
     overflow: hidden;
+    contain: layout style;
+    will-change: max-width, margin, border-radius;
     transition:
-            max-width 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-            margin 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-            border-radius 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-            border-color 0.45s ease,
-            box-shadow 0.55s ease;
+            max-width 0.48s cubic-bezier(0.2, 0.8, 0.2, 1),
+            margin 0.48s cubic-bezier(0.2, 0.8, 0.2, 1),
+            border-radius 0.48s cubic-bezier(0.2, 0.8, 0.2, 1),
+            border-color 0.35s ease,
+            box-shadow 0.48s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .showcase-stage {
     position: relative;
     width: 100%;
     min-height: 100vh;
-    transition: min-height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: min-height;
+    transition: min-height 0.48s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .hotel-showcase.is-compact {
@@ -424,14 +418,14 @@ p:last-child {
     visibility: hidden;
     pointer-events: none;
     z-index: 1;
-    transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.95s;
+    transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.8s;
 }
 
 .showcase-slide.is-prev {
     opacity: 0.35;
     visibility: visible;
     z-index: 1;
-    transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.95s;
+    transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.8s;
 }
 
 .showcase-slide.is-active {
@@ -439,7 +433,7 @@ p:last-child {
     visibility: visible;
     pointer-events: auto;
     z-index: 2;
-    transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+    transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
 }
 
 .showcase-bg {
@@ -450,8 +444,10 @@ p:last-child {
     background-size: cover;
     background-position: center;
     opacity: 0.52;
-    transform: scale(1.06);
-    transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.95s ease;
+    transform: scale(1.04) translateZ(0);
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    transition: transform 1.05s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.75s ease;
 }
 
 @media (max-width: 768px) {
@@ -462,7 +458,7 @@ p:last-child {
 
 .showcase-slide.is-active .showcase-bg {
     opacity: 0.62;
-    transform: scale(1);
+    transform: scale(1) translateZ(0);
 }
 
 .showcase-overlay {
@@ -483,8 +479,8 @@ p:last-child {
     padding-top: 84px;
     padding-bottom: 84px;
     opacity: 0;
-    transform: translateY(12px);
-    transition: opacity 0.65s ease 0.18s, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.18s;
+    transform: translateY(10px) translateZ(0);
+    transition: opacity 0.55s ease 0.14s, transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s;
 }
 
 .hotel-showcase.is-compact .showcase-content {
@@ -494,7 +490,7 @@ p:last-child {
 
 .showcase-slide.is-active .showcase-content {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) translateZ(0);
 }
 
 .showcase-kicker {
@@ -626,7 +622,6 @@ p:last-child {
     transform: scale(1.2);
 }
 
-/* Main Grid Layout */
 .main-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
@@ -725,7 +720,6 @@ p:last-child {
     border-bottom: 1px solid var(--accent-brass);
 }
 
-/* Amenities List */
 .amenity-list {
     list-style: none;
     margin: 0;
@@ -797,7 +791,6 @@ p:last-child {
     border-color: var(--brand-walnut);
 }
 
-/* Sticky Concierge / Directions Sidebar */
 .side-panel {
     position: sticky;
     top: 90px;
@@ -837,17 +830,25 @@ p:last-child {
 
 .map-frame {
     margin-top: 16px;
-    min-height: 220px;
+    height: 260px;
+    min-height: 260px;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-strong);
     background:
             linear-gradient(135deg, rgba(166, 124, 67, 0.08), rgba(58, 44, 34, 0.05)),
             var(--bg-page);
-    display: flex;
-    align-items: center;
-    justify-content: center;
     overflow: hidden;
     position: relative;
+    z-index: 1;
+}
+
+.map-frame.is-route-active {
+    height: 310px;
+    min-height: 310px;
+}
+
+.map-frame .leaflet-tile-pane {
+    filter: sepia(0.18) saturate(0.88) brightness(0.99);
 }
 
 .direction-status {
@@ -860,7 +861,6 @@ p:last-child {
     color: var(--brand-walnut);
 }
 
-/* Footer */
 .site-footer {
     border-top: 1px solid var(--border-hairline);
     background: var(--bg-surface);
@@ -1192,17 +1192,6 @@ p:last-child {
     height: 20px;
     color: var(--accent-brass);
     flex-shrink: 0;
-}
-
-.map-frame {
-    height: 260px;
-    min-height: 260px;
-    z-index: 1;
-}
-
-.map-frame.is-route-active {
-    height: 310px;
-    min-height: 310px;
 }
 
 .kekezi-hotel-pin .pin-badge {
