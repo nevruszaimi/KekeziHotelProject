@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -66,6 +68,19 @@ type MyStayItem struct {
 type MyStayPageData struct {
 	NavPageData
 	Items []MyStayItem
+}
+
+type RateRow struct {
+	Guests      int
+	NightlyRate float64
+}
+
+type HostRoomEditPageData struct {
+	NavPageData
+	Room          models.Room
+	RateRows      []RateRow
+	AmenitiesText string
+	Saved         bool
 }
 
 func renderTemplate(w http.ResponseWriter, r *http.Request, templateName string, data any, status int) {
@@ -406,6 +421,196 @@ func main() {
 			return
 		}
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
+	}))
+
+	mux.HandleFunc("GET /host/rooms/{slug}/edit", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		slug := strings.TrimSpace(r.PathValue("slug"))
+		var room models.Room
+		if err := db.
+			Preload("OccupancyRates", func(tx *gorm.DB) *gorm.DB { return tx.Order("guests ASC") }).
+			Preload("Amenities", func(tx *gorm.DB) *gorm.DB { return tx.Order("id ASC") }).
+			Preload("Images", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order ASC, id ASC") }).
+			Where("slug = ?", slug).First(&room).Error; err != nil {
+			http.NotFound(w, r)
+			return
+		}
+
+		rateMap := make(map[int]float64, len(room.OccupancyRates))
+		for _, occ := range room.OccupancyRates {
+			rateMap[occ.Guests] = occ.NightlyRate
+		}
+		rateRows := make([]RateRow, 0, room.Capacity)
+		for g := 1; g <= room.Capacity; g++ {
+			val := rateMap[g]
+			if val == 0 {
+				val = room.NightlyRate
+			}
+			rateRows = append(rateRows, RateRow{Guests: g, NightlyRate: val})
+		}
+
+		lines := make([]string, 0, len(room.Amenities))
+		for _, a := range room.Amenities {
+			lines = append(lines, a.Label)
+		}
+
+		renderTemplate(w, r, "host_room_edit.html", HostRoomEditPageData{
+			NavPageData:   buildNavData(r),
+			Room:          room,
+			RateRows:      rateRows,
+			AmenitiesText: strings.Join(lines, "\n"),
+			Saved:         r.URL.Query().Get("saved") == "1",
+		}, http.StatusOK)
+	}))
+
+	mux.HandleFunc("POST /host/rooms/{slug}", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		slug := strings.TrimSpace(r.PathValue("slug"))
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Invalid form", http.StatusBadRequest)
+			return
+		}
+
+		var room models.Room
+		if err := db.Where("slug = ?", slug).First(&room).Error; err != nil {
+			http.NotFound(w, r)
+			return
+		}
+
+		capacity, err := strconv.Atoi(r.FormValue("capacity"))
+		if err != nil || capacity < 1 {
+			capacity = room.Capacity
+		}
+
+		room.Name = strings.TrimSpace(r.FormValue("name"))
+		room.Description = strings.TrimSpace(r.FormValue("description"))
+		room.Capacity = capacity
+		room.IsActive = r.FormValue("is_active") == "1"
+
+		if err := db.Save(&room).Error; err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		_ = db.Where("room_id = ?", room.ID).Delete(&models.RoomOccupancyRate{}).Error
+		var newRates []models.RoomOccupancyRate
+		for g := 1; g <= capacity; g++ {
+			raw := strings.TrimSpace(r.FormValue(fmt.Sprintf("rate_%d", g)))
+			price, parseErr := strconv.ParseFloat(raw, 64)
+			if parseErr != nil || price < 0 {
+				price = room.NightlyRate
+			}
+			newRates = append(newRates, models.RoomOccupancyRate{
+				RoomID:      room.ID,
+				Guests:      g,
+				NightlyRate: price,
+			})
+		}
+		if len(newRates) > 0 {
+			_ = db.Create(&newRates).Error
+			_ = db.Model(&room).Update("nightly_rate", newRates[0].NightlyRate).Error
+		}
+
+		_ = db.Where("room_id = ?", room.ID).Delete(&models.RoomAmenity{}).Error
+		var newAmenities []models.RoomAmenity
+		for _, line := range strings.Split(r.FormValue("amenities"), "\n") {
+			label := strings.TrimSpace(line)
+			if label != "" {
+				newAmenities = append(newAmenities, models.RoomAmenity{
+					RoomID: room.ID,
+					Label:  label,
+				})
+			}
+		}
+		if len(newAmenities) > 0 {
+			_ = db.Create(&newAmenities).Error
+		}
+
+		http.Redirect(w, r, "/host/rooms/"+slug+"/edit?saved=1", http.StatusSeeOther)
+	}))
+
+	mux.HandleFunc("POST /host/rooms/{slug}/images", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		slug := strings.TrimSpace(r.PathValue("slug"))
+		var room models.Room
+		if err := db.Where("slug = ?", slug).First(&room).Error; err != nil {
+			http.NotFound(w, r)
+			return
+		}
+
+		if err := r.ParseMultipartForm(20 << 20); err != nil {
+			http.Error(w, "File too large", http.StatusBadRequest)
+			return
+		}
+
+		uploadDir := filepath.Join("web", "static", "images", "rooms", "uploads", slug)
+		if err := os.MkdirAll(uploadDir, 0o755); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		for _, fh := range r.MultipartForm.File["images"] {
+			ext := strings.ToLower(filepath.Ext(fh.Filename))
+			if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
+				continue
+			}
+
+			src, err := fh.Open()
+			if err != nil {
+				continue
+			}
+
+			filename := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
+			dstPath := filepath.Join(uploadDir, filename)
+			dst, err := os.Create(dstPath)
+			if err != nil {
+				src.Close()
+				continue
+			}
+			_, _ = io.Copy(dst, src)
+			dst.Close()
+			src.Close()
+
+			_ = db.Create(&models.RoomImage{
+				RoomID: room.ID,
+				URL:    "/static/images/rooms/uploads/" + slug + "/" + filename,
+			}).Error
+		}
+
+		http.Redirect(w, r, "/host/rooms/"+slug+"/edit", http.StatusSeeOther)
+	}))
+
+	mux.HandleFunc("GET /api/rooms/images/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseUint(r.PathValue("id"), 10, 64)
+		if err != nil || id == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		var img models.RoomImage
+		if err := db.Select("data", "content_type").First(&img, uint(id)).Error; err != nil || len(img.Data) == 0 {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", img.ContentType)
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(img.Data)
+	})
+
+	mux.HandleFunc("POST /host/rooms/{slug}/images/{imageID}/delete", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		slug := strings.TrimSpace(r.PathValue("slug"))
+		imgID, err := strconv.ParseUint(r.PathValue("imageID"), 10, 64)
+		if err != nil || imgID == 0 {
+			http.Error(w, "Invalid image ID", http.StatusBadRequest)
+			return
+		}
+
+		var img models.RoomImage
+		if err := db.First(&img, uint(imgID)).Error; err == nil {
+			if strings.HasPrefix(img.URL, "/static/images/rooms/uploads/") {
+				diskPath := filepath.Join("web", strings.TrimPrefix(img.URL, "/"))
+				_ = os.Remove(diskPath)
+			}
+			_ = db.Delete(&img).Error
+		}
+
+		http.Redirect(w, r, "/host/rooms/"+slug+"/edit", http.StatusSeeOther)
 	}))
 
 	mux.HandleFunc("GET /api/rooms/{slug}/availability", bookingSvc.HandleRoomAvailability)

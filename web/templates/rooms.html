@@ -61,14 +61,22 @@
 <main class="container main-layout">
     <section class="hotel-content">
         <div class="hero-card">
-            <span class="badge">Accommodation</span>
+            <span class="badge">{{if .IsHost}}Host Mode{{else}}Accommodation{{end}}</span>
             <h1>Rooms &amp; Suites</h1>
             <p class="lead">
+                {{if .IsHost}}
+                You are signed in as the host. Select any room below to update photos, occupancy prices, or amenities. Booking is disabled while in host mode.
+                {{else}}
                 Take a closer look at our rooms and suites—see what each space offers, check live availability, and reserve your stay directly with us.
+                {{end}}
             </p>
             <div class="hero-actions">
                 <a href="/" class="btn-outline">Back to Overview</a>
+                {{if .IsHost}}
+                <a href="/host" class="btn-primary">Open Dashboard</a>
+                {{else}}
                 <a href="/city" class="btn-outline">Explore City</a>
+                {{end}}
             </div>
         </div>
 
@@ -114,7 +122,6 @@
                 <div class="room-header">
                     <h2>{{$room.Name}}</h2>
                     <div class="room-rate-group">
-                        <span class="room-rate">&euro;{{printf "%.2f" $room.NightlyRate}} / night</span>
                         <span class="room-rate-note">Breakfast included</span>
                     </div>
                 </div>
@@ -147,6 +154,9 @@
                 </div>
                 <div class="room-actions">
                     <a href="/rooms/{{$room.Slug}}" class="btn-outline room-link">Check the room</a>
+                    {{if $.IsHost}}
+                    <a href="/host/rooms/{{$room.Slug}}/edit" class="btn-primary">Edit Room</a>
+                    {{else}}
                     <button
                             type="button"
                             class="btn-primary js-open-booking"
@@ -154,10 +164,10 @@
                             data-room-slug="{{$room.Slug}}"
                             data-room-name="{{$room.Name}}"
                             data-room-capacity="{{$room.Capacity}}"
-                            data-room-rate="{{printf "%.2f" $room.NightlyRate}}"
                     >
-                    Book the room
+                        Book the room
                     </button>
+                    {{end}}
                 </div>
             </div>
         </article>
@@ -223,7 +233,8 @@
                 <h2>Direct Stay Info</h2>
             </div>
             <p class="direction-copy">
-                Check-in is open from 12:30 to 21:30, check-out is at 10:30, and breakfast is included every morning of your stay. Open the main map anytime to see the hotel pin or launch directions.            </p>
+                Check-in is open from 12:30 to 21:30, check-out is at 10:30, and breakfast is included every morning of your stay. Open the main map anytime to see the hotel pin or launch directions.
+            </p>
             <a href="/#directions" class="btn-primary">Go to Hotel Map &amp; Directions</a>
         </div>
     </aside>
@@ -262,6 +273,7 @@
     <div class="amenities-modal-sections" id="amenities-modal-sections"></div>
 </div>
 
+{{if not .IsHost}}
 <div class="booking-modal-backdrop" id="booking-modal-backdrop" hidden></div>
 
 <div
@@ -321,7 +333,7 @@
             </div>
             <div>
                 <small>Nights &amp; Est. Total</small>
-                <strong id="summary-total">&euro;0.00</strong>
+                <strong id="summary-total">Select guests first</strong>
             </div>
         </div>
 
@@ -415,6 +427,7 @@
         </div>
     </div>
 </div>
+{{end}}
 
 <script src="/static/js/app.js"></script>
 </body>

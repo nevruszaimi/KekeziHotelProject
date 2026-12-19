@@ -48,11 +48,13 @@ type RoomOccupancyRate struct {
 }
 
 type RoomImage struct {
-	ID        uint   `gorm:"primaryKey"`
-	RoomID    uint   `gorm:"index;not null"`
-	URL       string `gorm:"size:400;not null"`
-	Caption   string `gorm:"size:160"`
-	SortOrder int    `gorm:"not null;default:0"`
+	ID          uint   `gorm:"primaryKey"`
+	RoomID      uint   `gorm:"index;not null"`
+	URL         string `gorm:"size:400;not null"`
+	Caption     string `gorm:"size:160"`
+	SortOrder   int    `gorm:"not null;default:0"`
+	ContentType string `gorm:"size:100"`
+	Data        []byte `gorm:"type:bytea"`
 }
 
 type RoomAmenity struct {

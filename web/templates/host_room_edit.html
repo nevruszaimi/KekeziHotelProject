@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Edit {{.Room.Name}} — Hotel SS KEKEZI</title>
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <link rel="stylesheet" href="/static/css/rooms.css" />
+</head>
+<body>
+<header class="site-header" id="site-header">
+    <div class="container header-inner">
+        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
+            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        </a>
+        <button type="button" class="menu-toggle" id="nav-drawer-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-drawer">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</header>
+
+<div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
+<aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
+    <div class="nav-drawer-head">
+        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
+            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        </a>
+        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+    </div>
+    <nav class="nav-drawer-links">
+        <a href="/">Home</a>
+        <a href="/rooms">Rooms</a>
+        <a href="/city">City &amp; Places</a>
+        <a href="/host">Dashboard</a>
+        <form method="POST" action="/logout" class="drawer-logout-form">
+            <button type="submit">Logout</button>
+        </form>
+    </nav>
+</aside>
+
+<main class="container stay-page">
+    <header class="stay-page-head">
+        <span class="badge">Host Mode &middot; Edit Room</span>
+        <h1>{{.Room.Name}}</h1>
+        <p class="stay-subtitle">Changes save immediately to the live website.</p>
+    </header>
+
+    {{if .Saved}}
+    <div class="edit-alert is-success">Room details saved successfully.</div>
+    {{end}}
+
+    <!-- 1. Details, Pricing & Amenities -->
+    <form method="POST" action="/host/rooms/{{.Room.Slug}}" class="stay-card edit-form">
+        <div class="edit-section">
+            <h2>Basic Info</h2>
+            <div class="booking-grid-2">
+                <label class="booking-field">
+                    <span>Room Name</span>
+                    <input type="text" name="name" value="{{.Room.Name}}" required />
+                </label>
+                <label class="booking-field">
+                    <span>Max Capacity (Guests)</span>
+                    <input type="number" name="capacity" min="1" max="10" value="{{.Room.Capacity}}" required />
+                </label>
+            </div>
+            <label class="booking-field">
+                <span>Description</span>
+                <textarea name="description" rows="3" required>{{.Room.Description}}</textarea>
+            </label>
+            <label class="edit-checkbox">
+                <input type="checkbox" name="is_active" value="1" {{if .Room.IsActive}}checked{{end}} />
+                <span>Visible on website</span>
+            </label>
+        </div>
+
+        <div class="edit-section">
+            <h2>Nightly Rates by Guest Count (&euro;)</h2>
+            <p class="stay-note">Guests only see the rate after choosing how many people are staying.</p>
+            <div class="edit-rates-grid">
+                {{range .RateRows}}
+                <label class="booking-field">
+                    <span>{{.Guests}} {{if eq .Guests 1}}Guest{{else}}Guests{{end}}</span>
+                    <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            name="rate_{{.Guests}}"
+                            value="{{printf "%.2f" .NightlyRate}}"
+                    required
+                    />
+                </label>
+                {{end}}
+            </div>
+        </div>
+
+        <div class="edit-section">
+            <h2>Amenities</h2>
+            <p class="stay-note">One amenity per line (keep the <code>Group: Label</code> format so the modal groups them nicely).</p>
+            <label class="booking-field">
+                <textarea name="amenities" rows="8">{{.AmenitiesText}}</textarea>
+            </label>
+        </div>
+
+        <div class="stay-card-foot">
+            <a href="/rooms/{{.Room.Slug}}" class="btn-outline btn-sm">Cancel</a>
+            <button type="submit" class="btn-primary btn-sm stay-btn-primary">Save Changes</button>
+        </div>
+    </form>
+
+    <!-- 2. Photos -->
+    <section class="stay-card edit-form" style="margin-top: 20px;">
+        <div class="edit-section">
+            <h2>Room Photos ({{len .Room.Images}})</h2>
+
+            {{if .Room.Images}}
+            <div class="edit-photos-grid">
+                {{range .Room.Images}}
+                <div class="edit-photo-item">
+                    <img src="{{.URL}}" alt="{{$.Room.Name}}" loading="lazy" />
+                    <form method="POST" action="/host/rooms/{{$.Room.Slug}}/images/{{.ID}}/delete">
+                        <button type="submit" class="edit-photo-delete" aria-label="Delete photo">&times;</button>
+                    </form>
+                </div>
+                {{end}}
+            </div>
+            {{else}}
+            <p class="stay-note">No photos uploaded yet for this room.</p>
+            {{end}}
+
+            <form method="POST" action="/host/rooms/{{.Room.Slug}}/images" enctype="multipart/form-data" class="edit-upload-bar">
+                <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required />
+                <button type="submit" class="btn-primary btn-sm stay-btn-primary">Upload Photos</button>
+            </form>
+        </div>
+    </section>
+</main>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>

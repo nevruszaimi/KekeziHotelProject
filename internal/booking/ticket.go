@@ -140,7 +140,12 @@ func (s *Service) GetBookingByTicketToken(token string) (*models.Booking, *model
 	}
 
 	var b models.Booking
-	if err := s.db.Where("ticket_token = ?", cleaned).First(&b).Error; err != nil {
+	err := s.db.
+		Preload("User").
+		Preload("Room").
+		Where("ticket_token = ?", token).
+		First(&b).Error
+	if err != nil {
 		return nil, nil, err
 	}
 

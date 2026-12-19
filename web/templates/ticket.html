@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Reservation Request {{.Token}} — Hotel SS KEKEZI</title>
+    <title>Reservation Request — Hotel SS KEKEZI</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/rooms.css" />
 </head>
@@ -58,49 +58,65 @@
     </nav>
 </aside>
 
-<main class="container main-layout">
-    <section class="hotel-content">
-        <div class="hero-card">
-            <span class="badge">Hotel SS KEKEZI &middot; Gjirokast&euml;r</span>
-            <h1>Reservation Request</h1>
-            <p class="lead">
-                Reference Token: <strong>{{.Token}}</strong>
-            </p>
+<main class="container stay-page">
+    <header class="stay-page-head">
+        <span class="badge">Hotel SS KEKEZI &middot; Gjirokast&euml;r</span>
+        <h1>Reservation Request</h1>
+        <p class="stay-subtitle">Thank you for booking with us. Your stay details are listed below.</p>
+    </header>
+
+    <article class="stay-card">
+        <div class="stay-card-top">
+            <h2>{{.Room.Name}}</h2>
+            <span class="stay-status status-{{.Booking.Status}}">{{.Booking.Status}}</span>
         </div>
 
-        <article class="panel room-card">
-            <div class="room-header">
-                <h2>{{.Room.Name}}</h2>
-                <span class="room-rate" style="text-transform: capitalize;">{{.Booking.Status}}</span>
+        <div class="stay-details-grid">
+            <div class="stay-detail">
+                <span class="stay-label">Guest</span>
+                <strong class="stay-value">{{if .Booking.User.FullName}}{{.Booking.User.FullName}}{{else}}&mdash;{{end}}</strong>
             </div>
-
-            <div class="room-meta">
-                <span class="room-capacity-pill">{{.Booking.Guests}} {{if eq .Booking.Guests 1}}Guest{{else}}Guests{{end}}</span>
-                <span>Check-in: {{.CheckIn}}</span>
-                <span>Check-out: {{.CheckOut}}</span>
-                {{if .Room.NightlyRate}}<span>&euro;{{printf "%.2f" .Room.NightlyRate}} / night</span>{{end}}
+            <div class="stay-detail">
+                <span class="stay-label">Email</span>
+                <strong class="stay-value">{{if .Booking.User.Email}}{{.Booking.User.Email}}{{else}}&mdash;{{end}}</strong>
             </div>
-
-            <div class="room-actions">
-                <a href="/rooms/{{.Room.Slug}}" class="btn-outline room-link">View Room</a>
-                <a href="/rooms" class="btn-primary">Browse Rooms</a>
+            {{if .Booking.User.Phone}}
+            <div class="stay-detail">
+                <span class="stay-label">Phone</span>
+                <strong class="stay-value">{{.Booking.User.Phone}}</strong>
             </div>
-        </article>
-    </section>
-
-    <aside class="side-panel">
-        <div class="direction-box">
-            <div class="direction-header">
-                <span class="dot"></span>
-                <h2>Keep Your Ticket Link</h2>
+            {{end}}
+            <div class="stay-detail">
+                <span class="stay-label">Check-in</span>
+                <strong class="stay-value">{{.CheckIn}}</strong>
             </div>
-            <p class="direction-copy">
-                Save this page URL or reference token (<strong>{{.Token}}</strong>) to check your reservation status or present it at check-in (from 14:00).
-            </p>
-            <a href="/" class="btn-primary">Hotel Map &amp; Directions</a>
+            <div class="stay-detail">
+                <span class="stay-label">Check-out</span>
+                <strong class="stay-value">{{.CheckOut}}</strong>
+            </div>
+            <div class="stay-detail">
+                <span class="stay-label">Guests</span>
+                <strong class="stay-value">{{.Booking.Guests}} {{if eq .Booking.Guests 1}}Guest{{else}}Guests{{end}}</strong>
+            </div>
         </div>
-    </aside>
+
+        <div class="stay-card-foot">
+            <p class="stay-note">
+                Bookmark this page to check your status anytime. Check-in: <strong>12:30 – 21:30</strong>.
+            </p>
+            <div class="stay-actions">
+                <a href="/rooms/{{.Room.Slug}}" class="btn-outline btn-sm">View Room</a>
+                <a href="/my-stay" class="btn-primary btn-sm stay-btn-primary">My Reservations</a>
+            </div>
+        </div>
+    </article>
+
+    <div class="stay-directions-bar">
+        <span>Rruga e Zejtar&euml;ve, Gjirokast&euml;r &middot; Check-in 12:30 – 21:30</span>
+        <a href="/#directions">Hotel Map &amp; Directions &rarr;</a>
+    </div>
 </main>
+
 
 <footer class="site-footer">
     <div class="container footer-inner">

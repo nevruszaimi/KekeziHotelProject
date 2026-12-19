@@ -14,6 +14,11 @@ func SeedRooms(db *gorm.DB) error {
 	rooms := catalog.DefaultRooms()
 
 	for i := range rooms {
+		var existing models.Room
+		if err := db.Where("slug = ?", rooms[i].Slug).First(&existing).Error; err == nil {
+			continue
+		}
+
 		room := rooms[i]
 		room.Amenities = nil
 		room.Images = nil

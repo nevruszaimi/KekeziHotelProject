@@ -73,11 +73,10 @@
         <article class="panel room-detail-info">
             <div class="room-header">
                 <div>
-                    <span class="badge">Room Details</span>
+                    <span class="badge">{{if .IsHost}}Host Mode{{else}}Room Details{{end}}</span>
                     <h1>{{.Room.Name}}</h1>
                 </div>
                 <div class="room-rate-group">
-                    <span class="room-rate">&euro;{{printf "%.2f" .Room.NightlyRate}} / night</span>
                     <span class="room-rate-note">Breakfast included</span>
                 </div>
             </div>
@@ -85,7 +84,8 @@
             <p class="room-description">{{.Room.Description}}</p>
 
             <div class="room-meta">
-                <span class="room-capacity-pill">1&ndash;{{.Room.Capacity}} Guests</span>                <span>Breakfast included</span>
+                <span class="room-capacity-pill">1&ndash;{{.Room.Capacity}} Guests</span>
+                <span>Breakfast included</span>
                 {{if $area}}<span>{{$area}}</span>{{end}}
                 {{if $beds}}<span>{{$beds}}</span>{{end}}
                 {{range .Room.Amenities}}
@@ -110,6 +110,9 @@
 
             <div class="room-actions">
                 <a href="/rooms" class="btn-outline">All Rooms</a>
+                {{if .IsHost}}
+                <a href="/host/rooms/{{.Room.Slug}}/edit" class="btn-primary">Edit Room</a>
+                {{else}}
                 <button
                         type="button"
                         class="btn-primary js-open-booking"
@@ -117,10 +120,10 @@
                         data-room-slug="{{.Room.Slug}}"
                         data-room-name="{{.Room.Name}}"
                         data-room-capacity="{{.Room.Capacity}}"
-                        data-room-rate="{{printf "%.2f" .Room.NightlyRate}}"
                 >
-                Book the room
+                    Book the room
                 </button>
+                {{end}}
             </div>
         </article>
 
@@ -174,7 +177,8 @@
                 <h2>Direct Stay Info</h2>
             </div>
             <p class="direction-copy">
-                Check-in is open from 12:30 to 21:30, check-out is at 10:30, and breakfast is included every morning of your stay. Open the main map anytime to see the hotel pin or launch directions.            </p>
+                Check-in is open from 12:30 to 21:30, check-out is at 10:30, and breakfast is included every morning of your stay. Open the main map anytime to see the hotel pin or launch directions.
+            </p>
             <a href="/#directions" class="btn-primary">Go to Hotel Map &amp; Directions</a>
         </div>
     </aside>
@@ -236,6 +240,7 @@
     <div class="amenities-modal-sections" id="amenities-modal-sections"></div>
 </div>
 
+{{if not .IsHost}}
 <div class="booking-modal-backdrop" id="booking-modal-backdrop" hidden></div>
 
 <div
@@ -295,7 +300,7 @@
             </div>
             <div>
                 <small>Nights &amp; Est. Total</small>
-                <strong id="summary-total">&euro;0.00</strong>
+                <strong id="summary-total">Select guests first</strong>
             </div>
         </div>
 
@@ -389,6 +394,7 @@
         </div>
     </div>
 </div>
+{{end}}
 
 <script src="/static/js/app.js"></script>
 <script>
