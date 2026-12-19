@@ -556,22 +556,21 @@ func main() {
 			if err != nil {
 				continue
 			}
-
-			filename := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
-			dstPath := filepath.Join(uploadDir, filename)
-			dst, err := os.Create(dstPath)
-			if err != nil {
-				src.Close()
+			data, err := io.ReadAll(src)
+			src.Close()
+			if err != nil || len(data) == 0 {
 				continue
 			}
-			_, _ = io.Copy(dst, src)
-			dst.Close()
-			src.Close()
 
-			_ = db.Create(&models.RoomImage{
-				RoomID: room.ID,
-				URL:    "/static/images/rooms/uploads/" + slug + "/" + filename,
-			}).Error
+			contentType := http.DetectContentType(data)
+			img := models.RoomImage{
+				RoomID:      room.ID,
+				ContentType: contentType,
+				Data:        data,
+			}
+			if err := db.Create(&img).Error; err == nil {
+				_ = db.Model(&img).Update("url", fmt.Sprintf("/api/rooms/images/%d", img.ID)).Error
+			}
 		}
 
 		http.Redirect(w, r, "/host/rooms/"+slug+"/edit", http.StatusSeeOther)
