@@ -11,7 +11,11 @@ func DefaultRooms() []models.Room {
 			Description: "A quiet, well-appointed double room featuring a plush double bed, private bathroom, air conditioning, and warm traditional finishes.",
 			Capacity:    2,
 			NightlyRate: 60.00,
-			IsActive:    true,
+			OccupancyRates: []models.RoomOccupancyRate{
+				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 2, NightlyRate: 60.00},
+			},
+			IsActive: true,
 			Amenities: []models.RoomAmenity{
 				{Label: "Highlights: Free Wi-Fi"},
 				{Label: "Private Bathroom: Free toiletries"},
@@ -44,7 +48,12 @@ func DefaultRooms() []models.Room {
 			Description: "Generously proportioned upper-floor room configured for up to three guests with private bathroom, air conditioning, and Wi-Fi.",
 			Capacity:    3,
 			NightlyRate: 60.00,
-			IsActive:    true,
+			OccupancyRates: []models.RoomOccupancyRate{
+				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 2, NightlyRate: 60.00},
+				{Guests: 3, NightlyRate: 75.00},
+			},
+			IsActive: true,
 			Amenities: []models.RoomAmenity{
 				{Label: "Highlights: Free Wi-Fi"},
 				{Label: "Private Bathroom: Free toiletries"},
@@ -79,7 +88,12 @@ func DefaultRooms() []models.Room {
 			Description: "Bright, quiet triple accommodation for up to three guests with flexible sleeping arrangements, private bath, and climate control.",
 			Capacity:    3,
 			NightlyRate: 60.00,
-			IsActive:    true,
+			OccupancyRates: []models.RoomOccupancyRate{
+				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 2, NightlyRate: 60.00},
+				{Guests: 3, NightlyRate: 75.00},
+			},
+			IsActive: true,
 			Amenities: []models.RoomAmenity{
 				{Label: "Highlights: Free Wi-Fi"},
 				{Label: "Private Bathroom: Free toiletries"},
@@ -114,7 +128,12 @@ func DefaultRooms() []models.Room {
 			Description: "Elevated room for up to three guests with views across the historic stone rooftops and valley hills.",
 			Capacity:    3,
 			NightlyRate: 60.00,
-			IsActive:    true,
+			OccupancyRates: []models.RoomOccupancyRate{
+				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 2, NightlyRate: 60.00},
+				{Guests: 3, NightlyRate: 75.00},
+			},
+			IsActive: true,
 			Amenities: []models.RoomAmenity{
 				{Label: "Highlights: Free Wi-Fi"},
 				{Label: "Private Bathroom: Free toiletries"},
@@ -149,7 +168,11 @@ func DefaultRooms() []models.Room {
 			Description: "Practical twin room with two separate beds for two guests, private bathroom, air conditioning, and Wi-Fi.",
 			Capacity:    2,
 			NightlyRate: 55.00,
-			IsActive:    true,
+			OccupancyRates: []models.RoomOccupancyRate{
+				{Guests: 1, NightlyRate: 45.00},
+				{Guests: 2, NightlyRate: 55.00},
+			},
+			IsActive: true,
 			Amenities: []models.RoomAmenity{
 				{Label: "Highlights: Free Wi-Fi"},
 				{Label: "Private Bathroom: Free toiletries"},
@@ -182,7 +205,14 @@ func DefaultRooms() []models.Room {
 			Description: "Spacious multi-bed suite accommodating up to five guests with generous living space, private bathroom, and climate control.",
 			Capacity:    5,
 			NightlyRate: 75.00,
-			IsActive:    true,
+			OccupancyRates: []models.RoomOccupancyRate{
+				{Guests: 1, NightlyRate: 60.00},
+				{Guests: 2, NightlyRate: 65.00},
+				{Guests: 3, NightlyRate: 75.00},
+				{Guests: 4, NightlyRate: 90.00},
+				{Guests: 5, NightlyRate: 105.00},
+			},
+			IsActive: true,
 			Amenities: []models.RoomAmenity{
 				{Label: "Highlights: Free Wi-Fi"},
 				{Label: "Shared Bathroom: Free toiletries"},

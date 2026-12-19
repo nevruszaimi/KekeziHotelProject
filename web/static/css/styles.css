@@ -99,27 +99,38 @@ p:last-child {
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(252, 251, 248, 0.96);
+    background: #FFFFFF;
     border-bottom: 1px solid var(--border-hairline);
-    transition:
-            background-color 0.32s ease,
-            border-color 0.32s ease,
-            box-shadow 0.32s ease;
+    box-shadow: 0 2px 10px rgba(31, 29, 26, 0.04);
 }
 
-.site-header.is-blended {
+body:has(.hotel-showcase) .site-header {
+    --header-blend: 1;
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    background: linear-gradient(
-            180deg,
-            rgba(24, 19, 15, 0.64) 0%,
-            rgba(24, 19, 15, 0.24) 65%,
-            rgba(24, 19, 15, 0) 100%
-    );
-    border-bottom-color: transparent;
-    box-shadow: none;
+    background:
+            linear-gradient(
+                    180deg,
+                    rgba(24, 19, 15, calc(0.64 * var(--header-blend))) 0%,
+                    rgba(24, 19, 15, calc(0.24 * var(--header-blend))) 65%,
+                    rgba(24, 19, 15, 0) 100%
+            ),
+            rgba(255, 255, 255, calc(1 - var(--header-blend)));
+    border-bottom: 1px solid rgba(58, 44, 34, calc(0.12 * (1 - var(--header-blend))));
+    box-shadow: 0 6px 20px rgba(31, 29, 26, calc(0.05 * (1 - var(--header-blend))));
+}
+
+.site-header.is-blended {
+    background:
+            linear-gradient(
+                    180deg,
+                    rgba(24, 19, 15, calc(0.64 * var(--header-blend))) 0%,
+                    rgba(24, 19, 15, calc(0.24 * var(--header-blend))) 65%,
+                    rgba(24, 19, 15, 0) 100%
+            ),
+            rgba(252, 251, 248, calc(0.96 * (1 - var(--header-blend))));
 }
 
 .header-inner {
@@ -367,44 +378,26 @@ p:last-child {
 }
 
 .hotel-showcase {
+    --showcase-progress: 0;
     position: relative;
     width: 100%;
     max-width: 100%;
     margin: 0 auto;
     background: #241C16;
-    border-radius: 0;
-    border: 1px solid transparent;
-    border-bottom-color: var(--border-strong);
-    box-shadow: none;
+    border-radius: calc(var(--showcase-progress) * 18px);
     overflow: hidden;
-    contain: layout style;
-    will-change: max-width, margin, border-radius;
-    transition:
-            max-width 0.48s cubic-bezier(0.2, 0.8, 0.2, 1),
-            margin 0.48s cubic-bezier(0.2, 0.8, 0.2, 1),
-            border-radius 0.48s cubic-bezier(0.2, 0.8, 0.2, 1),
-            border-color 0.35s ease,
-            box-shadow 0.48s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform-origin: top center;
+    backface-visibility: hidden;
+    transform:
+            translate3d(0, calc(var(--showcase-progress) * 24px), 0)
+            scale(calc(1 - (var(--showcase-progress) * 0.1)));
+    will-change: transform;
 }
 
 .showcase-stage {
     position: relative;
     width: 100%;
     min-height: 100vh;
-    will-change: min-height;
-    transition: min-height 0.48s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.hotel-showcase.is-compact {
-    max-width: var(--container-max);
-    margin: 24px auto 0;
-    border-radius: var(--radius-lg);
-    border-color: var(--border-hairline);
-    box-shadow: var(--shadow-card);
-}
-
-.hotel-showcase.is-compact .showcase-stage {
-    min-height: 420px;
 }
 
 .showcase-slide {
@@ -446,7 +439,6 @@ p:last-child {
     opacity: 0.52;
     transform: scale(1.04) translateZ(0);
     backface-visibility: hidden;
-    will-change: transform, opacity;
     transition: transform 1.05s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.75s ease;
 }
 
@@ -459,6 +451,7 @@ p:last-child {
 .showcase-slide.is-active .showcase-bg {
     opacity: 0.62;
     transform: scale(1) translateZ(0);
+    will-change: transform, opacity;
 }
 
 .showcase-overlay {

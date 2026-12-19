@@ -39,12 +39,32 @@ func (s *Service) ListRooms() ([]models.Room, error) {
 		Preload("Amenities", func(db *gorm.DB) *gorm.DB {
 			return db.Order("id ASC")
 		}).
+		Preload("OccupancyRates", func(db *gorm.DB) *gorm.DB {
+			return db.Order("guests ASC")
+		}).
 		Order("id ASC").
 		Find(&rooms).Error
 	if err != nil {
 		return nil, err
 	}
 	return rooms, nil
+}
+
+func (s *Service) GetNightlyRateForGuests(roomID uint, guests int) (float64, error) {
+	var occRate models.RoomOccupancyRate
+	err := s.db.Where("room_id = ? AND guests = ?", roomID, guests).First(&occRate).Error
+	if err == nil {
+		return occRate.NightlyRate, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return 0, err
+	}
+
+	var room models.Room
+	if err := s.db.Select("nightly_rate").First(&room, roomID).Error; err != nil {
+		return 0, err
+	}
+	return room.NightlyRate, nil
 }
 
 func (s *Service) IsRoomAvailable(roomID uint, checkIn, checkOut time.Time) (bool, error) {

@@ -531,26 +531,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const showcase = document.querySelector(".hotel-showcase");
     const logoBtn = document.getElementById("brand-logo-btn");
     let scrollRafId = null;
-    let isShowcaseCompact = false;
+    let lastProgress = -1;
 
-    function applyShowcaseState(compact) {
-        if (!showcase || compact === isShowcaseCompact) return;
-        isShowcaseCompact = compact;
-        showcase.classList.toggle("is-compact", compact);
+    function applyShowcaseProgress(rawProgress) {
+        if (!showcase) return;
+        const progress = Math.max(0, Math.min(1, rawProgress));
+        const eased = 1 - Math.pow(1 - progress, 2.2);
+        const rounded = Math.round(eased * 1000) / 1000;
+
+        if (rounded === lastProgress) return;
+        lastProgress = rounded;
+
+        showcase.style.setProperty("--showcase-progress", String(rounded));
+
         if (header) {
-            header.classList.toggle("is-blended", !compact);
+            const blend = Math.round((1 - rounded) * 1000) / 1000;
+            header.style.setProperty("--header-blend", String(blend));
+            header.classList.toggle("is-blended", rounded < 0.5);
         }
     }
 
     function syncScrollShowcase() {
         scrollRafId = null;
         if (!showcase) return;
-        const y = window.scrollY;
-        if (!isShowcaseCompact && y > 80) {
-            applyShowcaseState(true);
-        } else if (isShowcaseCompact && y < 25) {
-            applyShowcaseState(false);
-        }
+        const travelDistance = Math.min(720, Math.max(420, window.innerHeight * 0.65));
+        applyShowcaseProgress(window.scrollY / travelDistance);
     }
 
     function onScrollShowcase() {
@@ -561,6 +566,26 @@ document.addEventListener("DOMContentLoaded", () => {
     if (showcase) {
         syncScrollShowcase();
         window.addEventListener("scroll", onScrollShowcase, { passive: true });
+        window.addEventListener("resize", onScrollShowcase, { passive: true });
+        if (window.location.hash) {
+            const hash = window.location.hash;
+            const target =
+                document.querySelector(hash) ||
+                (hash === "#direction-panel" ? document.getElementById("hotel-map")?.closest(".side-panel") : null);
+
+            if (target) {
+                if (hash === "#direction-panel" && directionPanel && directionPanel.hidden) {
+                    const directionsBtn = document.getElementById("get-directions-btn");
+                    directionsBtn?.click();
+                }
+
+                setTimeout(() => {
+                    target.scrollIntoView({ behavior: "smooth", block: "start" });
+                    syncScrollShowcase();
+                }, 120);
+            }
+        }
+
     }
 
     if (logoBtn) {
@@ -568,10 +593,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (showcase) {
                 event.preventDefault();
                 window.scrollTo({ top: 0, behavior: "smooth" });
-                applyShowcaseState(false);
             }
         });
     }
+
 
     (() => {
         const bookedCard = document.getElementById("open-booked-dates-card");

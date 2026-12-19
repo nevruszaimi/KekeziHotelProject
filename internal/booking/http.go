@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,11 +22,12 @@ type UnavailableRange struct {
 }
 
 type AvailabilityResponse struct {
-	Slug        string             `json:"slug"`
-	RoomName    string             `json:"room_name"`
-	Capacity    int                `json:"capacity"`
-	NightlyRate float64            `json:"nightly_rate"`
-	Unavailable []UnavailableRange `json:"unavailable"`
+	Slug           string             `json:"slug"`
+	RoomName       string             `json:"room_name"`
+	Capacity       int                `json:"capacity"`
+	NightlyRate    float64            `json:"nightly_rate"`
+	OccupancyRates map[string]float64 `json:"occupancy_rates"`
+	Unavailable    []UnavailableRange `json:"unavailable"`
 }
 
 type CreateReservationRequest struct {
@@ -62,13 +64,18 @@ func (s *Service) HandleRoomAvailability(w http.ResponseWriter, r *http.Request)
 	}
 
 	var room models.Room
-	if err := s.db.Where("slug = ?", slug).First(&room).Error; err != nil {
+	if err := s.db.Preload("OccupancyRates").Where("slug = ?", slug).First(&room).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "room not found"})
 			return
 		}
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load room"})
 		return
+	}
+
+	occupancyRates := make(map[string]float64, len(room.OccupancyRates))
+	for _, r := range room.OccupancyRates {
+		occupancyRates[strconv.Itoa(r.Guests)] = r.NightlyRate
 	}
 
 	var blocks []models.AvailabilityBlock
@@ -103,12 +110,14 @@ func (s *Service) HandleRoomAvailability(w http.ResponseWriter, r *http.Request)
 	}
 
 	writeJSON(w, http.StatusOK, AvailabilityResponse{
-		Slug:        room.Slug,
-		RoomName:    room.Name,
-		Capacity:    room.Capacity,
-		NightlyRate: room.NightlyRate,
-		Unavailable: ranges,
+		Slug:           room.Slug,
+		RoomName:       room.Name,
+		Capacity:       room.Capacity,
+		NightlyRate:    room.NightlyRate,
+		OccupancyRates: occupancyRates,
+		Unavailable:    ranges,
 	})
+
 }
 
 func (s *Service) HandleCreateReservationWithAuth(authMgr *auth.Manager) http.HandlerFunc {

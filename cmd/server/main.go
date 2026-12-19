@@ -89,7 +89,7 @@ func loadICalFeedsFromEnv() []ical.RoomFeed {
 	}
 
 	var feeds []ical.RoomFeed
-	for _, entry := range strings.Split(raw, ",") {
+	for entry := range strings.SplitSeq(raw, ",") {
 		parts := strings.SplitN(strings.TrimSpace(entry), "=", 2)
 		if len(parts) != 2 {
 			continue
