@@ -429,7 +429,7 @@ func main() {
 		if err := db.
 			Preload("OccupancyRates", func(tx *gorm.DB) *gorm.DB { return tx.Order("guests ASC") }).
 			Preload("Amenities", func(tx *gorm.DB) *gorm.DB { return tx.Order("id ASC") }).
-			Preload("Images", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order ASC, id ASC") }).
+			Preload("Images", func(tx *gorm.DB) *gorm.DB { return tx.Omit("Data").Order("sort_order ASC, id ASC") }).
 			Where("slug = ?", slug).First(&room).Error; err != nil {
 			http.NotFound(w, r)
 			return
@@ -540,12 +540,6 @@ func main() {
 			return
 		}
 
-		uploadDir := filepath.Join("web", "static", "images", "rooms", "uploads", slug)
-		if err := os.MkdirAll(uploadDir, 0o755); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-
 		for _, fh := range r.MultipartForm.File["images"] {
 			ext := strings.ToLower(filepath.Ext(fh.Filename))
 			if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
@@ -556,28 +550,27 @@ func main() {
 			if err != nil {
 				continue
 			}
-
-			filename := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
-			dstPath := filepath.Join(uploadDir, filename)
-			dst, err := os.Create(dstPath)
-			if err != nil {
-				src.Close()
+			data, err := io.ReadAll(src)
+			src.Close()
+			if err != nil || len(data) == 0 {
 				continue
 			}
-			_, _ = io.Copy(dst, src)
-			dst.Close()
-			src.Close()
 
-			_ = db.Create(&models.RoomImage{
-				RoomID: room.ID,
-				URL:    "/static/images/rooms/uploads/" + slug + "/" + filename,
-			}).Error
+			contentType := http.DetectContentType(data)
+			img := models.RoomImage{
+				RoomID:      room.ID,
+				ContentType: contentType,
+				Data:        data,
+			}
+			if err := db.Create(&img).Error; err == nil {
+				_ = db.Model(&img).Update("url", fmt.Sprintf("/api/room-images/%d", img.ID)).Error
+			}
 		}
 
 		http.Redirect(w, r, "/host/rooms/"+slug+"/edit", http.StatusSeeOther)
 	}))
 
-	mux.HandleFunc("GET /api/rooms/images/{id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/room-images/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseUint(r.PathValue("id"), 10, 64)
 		if err != nil || id == 0 {
 			http.NotFound(w, r)
@@ -601,15 +594,7 @@ func main() {
 			return
 		}
 
-		var img models.RoomImage
-		if err := db.First(&img, uint(imgID)).Error; err == nil {
-			if strings.HasPrefix(img.URL, "/static/images/rooms/uploads/") {
-				diskPath := filepath.Join("web", strings.TrimPrefix(img.URL, "/"))
-				_ = os.Remove(diskPath)
-			}
-			_ = db.Delete(&img).Error
-		}
-
+		_ = db.Delete(&models.RoomImage{}, uint(imgID)).Error
 		http.Redirect(w, r, "/host/rooms/"+slug+"/edit", http.StatusSeeOther)
 	}))
 
