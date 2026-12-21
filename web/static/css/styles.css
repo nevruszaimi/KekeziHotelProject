@@ -1173,8 +1173,16 @@ body:has(.hotel-showcase) .site-header {
 
 .booking-modal-actions {
     display: flex;
-    justify-content: flex-end;
-    gap: 10px;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+}
+
+.booking-modal-actions button {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
 }
 
 @media (max-width: 600px) {
