@@ -81,7 +81,7 @@ try {
     container=run('docker','run','--pull=never','--rm','-d','--tmpfs','/var/lib/postgresql/data','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+password,'postgres:16');
     const dbPort=run('docker','port',container,'5432/tcp').match(/^127\.0\.0\.1:(\d+)$/)[1];
     await waitFor(()=>run('docker','exec',container,'pg_isready','-h',localhost,'-U','postgres').includes('accepting connections'));
-    const env={...process.env,PUBLIC_URL:base,SMTP_ADDR:localhost+':'+smtp.address().port,SMTP_USER:'mail@example.test',SMTP_PASSWORD:smtpPassword,SMTP_FROM:'mail@example.test',SMTP_FROM_NAME:'Hotel SS KEKEZI',VAPID_SUBJECT:'host@example.test',VAPID_PUBLIC_KEY:testVapid?process.env.VAPID_PUBLIC_KEY:'',VAPID_PRIVATE_KEY:testVapid?process.env.VAPID_PRIVATE_KEY:'',DATABASE_URL:'host=127.0.0.1 port='+dbPort+' user=postgres password='+password+' dbname=postgres sslmode=disable TimeZone=Europe/Tirane',
+    const env={...process.env,BREVO_API_KEY:'',PUBLIC_URL:base,SMTP_ADDR:localhost+':'+smtp.address().port,SMTP_USER:'mail@example.test',SMTP_PASSWORD:smtpPassword,SMTP_FROM:'mail@example.test',SMTP_FROM_NAME:'Hotel SS KEKEZI',VAPID_SUBJECT:'host@example.test',VAPID_PUBLIC_KEY:testVapid?process.env.VAPID_PUBLIC_KEY:'',VAPID_PRIVATE_KEY:testVapid?process.env.VAPID_PRIVATE_KEY:'',DATABASE_URL:'host=127.0.0.1 port='+dbPort+' user=postgres password='+password+' dbname=postgres sslmode=disable TimeZone=Europe/Tirane',
         HOST_EMAIL:'host@example.test',HOST_PASSWORD:password,SESSION_SECRET:secret(),BIND_ADDRESS:localhost,PORT:String(port),COOKIE_SECURE:'false',
         KEKEZI_CALENDARS:JSON.stringify([{RoomID:1,Listing:'Unit one',Token:token}]),BOOKING_ICS_FEEDS:''};
     server=spawn(binary,[],{env,windowsHide:true,stdio:'inherit'});

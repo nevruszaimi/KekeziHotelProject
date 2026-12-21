@@ -46,7 +46,7 @@ func publicOrigin() string {
 }
 
 func LogMailConfiguration() {
-	for _, key := range []string{"PUBLIC_URL", "SMTP_ADDR", "SMTP_FROM", "SMTP_FROM_NAME", "SMTP_USER", "SMTP_PASSWORD"} {
+	for _, key := range []string{"PUBLIC_URL", "BREVO_API_KEY", "SMTP_ADDR", "SMTP_FROM", "SMTP_FROM_NAME", "SMTP_USER", "SMTP_PASSWORD"} {
 		value, set := os.LookupEnv(key)
 		state := "present"
 		if !set {
@@ -61,6 +61,10 @@ func LogMailConfiguration() {
 	}
 	if err := MailConfigError(); err != nil {
 		log.Printf("verification configuration failed: %v", err)
+		return
+	}
+	if brevoKey() != "" {
+		log.Print("verification configuration valid (Brevo HTTPS API untested)")
 		return
 	}
 	log.Print("verification configuration valid (SMTP connection untested)")
@@ -88,6 +92,12 @@ func MailConfigError() error {
 	}
 	if strings.ContainsAny(os.Getenv("SMTP_FROM_NAME"), "\r\n") {
 		return errors.New("optional SMTP_FROM_NAME contains a line break")
+	}
+	if key := brevoKey(); key != "" {
+		if strings.ContainsAny(key, "\r\n") {
+			return errors.New("invalid BREVO_API_KEY format")
+		}
+		return nil
 	}
 	user, pass := os.Getenv("SMTP_USER"), os.Getenv("SMTP_PASSWORD")
 	if (user == "") != (pass == "") {
@@ -157,6 +167,9 @@ func SendReservationUpdate(to string, eventID, bookingID uint, status, arrival, 
 }
 
 func sendMail(to, messageID, subject, body string) error {
+	if key := brevoKey(); key != "" {
+		return sendBrevo(key, to, messageID, subject, body)
+	}
 	addr := os.Getenv("SMTP_ADDR")
 	host, port, _ := net.SplitHostPort(addr)
 	cfg := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
