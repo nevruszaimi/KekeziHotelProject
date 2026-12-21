@@ -8,23 +8,22 @@ import (
 	"strings"
 	"time"
 
+	"KekeziHotelProject/internal/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
-
-	"KekeziHotelProject/internal/catalog"
-	"KekeziHotelProject/internal/models"
 )
 
 type CreateTicketInput struct {
-	UserID     uint
-	RoomID     uint
-	CheckIn    time.Time
-	CheckOut   time.Time
-	Guests     int
-	GuestName  string
-	GuestEmail string
-	GuestPhone string
-	Notes      string
+	ExpectedTotalCents *int64
+	UserID             uint
+	RoomID             uint
+	CheckIn            time.Time
+	CheckOut           time.Time
+	Guests             int
+	GuestName          string
+	GuestEmail         string
+	GuestPhone         string
+	Notes              string
 }
 
 func newReservationTicketToken() (string, error) {
@@ -36,25 +35,26 @@ func newReservationTicketToken() (string, error) {
 }
 
 func resolveBookingUserID(tx *gorm.DB, requestedID uint) (uint, error) {
-	if requestedID != 0 {
-		var u models.User
-		if err := tx.First(&u, requestedID).Error; err == nil {
-			return u.ID, nil
-		}
+	if requestedID == 0 {
+		return 0, errors.New("booking user is required")
 	}
-
-	var existing models.User
-	if err := tx.Order("id ASC").First(&existing).Error; err == nil {
-		return existing.ID, nil
+	var user models.User
+	if err := tx.Select("id").Clauses(clause.Locking{Strength: "KEY SHARE"}).First(&user, requestedID).Error; err != nil {
+		return 0, err
 	}
-
-	return 0, errors.New("no user record exists to satisfy bookings user foreign key")
+	return user.ID, nil
 }
 
 func (s *Service) CreateTicket(in CreateTicketInput) (*models.Booking, string, error) {
+	return s.create(in, false)
+}
+func (s *Service) create(in CreateTicketInput, verifying bool) (*models.Booking, string, error) {
 	if in.RoomID == 0 {
 		return nil, "", errors.New("room is required")
 	}
+	// Booking inputs represent civil dates, including callers outside HTTP.
+	in.CheckIn = time.Date(in.CheckIn.Year(), in.CheckIn.Month(), in.CheckIn.Day(), 0, 0, 0, 0, time.UTC)
+	in.CheckOut = time.Date(in.CheckOut.Year(), in.CheckOut.Month(), in.CheckOut.Day(), 0, 0, 0, 0, time.UTC)
 	if !in.CheckOut.After(in.CheckIn) {
 		return nil, "", errors.New("check-out date must be after check-in date")
 	}
@@ -72,12 +72,18 @@ func (s *Service) CreateTicket(in CreateTicketInput) (*models.Booking, string, e
 	}
 
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		var room models.Room
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&room, in.RoomID).Error; err != nil {
+		room, err := lockRoom(tx, in.RoomID)
+		if err != nil {
 			return err
 		}
+		if s.pastCheckIn(in.CheckIn, time.Now()) {
+			return fmt.Errorf("%w: check-in date cannot be in the past", ErrInvalid)
+		}
+		if !room.IsActive {
+			return ErrUnavailable
+		}
 		if in.Guests > room.Capacity {
-			return fmt.Errorf("room allows at most %d guests", room.Capacity)
+			return fmt.Errorf("%w: room allows at most %d guests", ErrInvalid, room.Capacity)
 		}
 
 		userID, err := resolveBookingUserID(tx, in.UserID)
@@ -85,37 +91,24 @@ func (s *Service) CreateTicket(in CreateTicketInput) (*models.Booking, string, e
 			return err
 		}
 
-		var conflictingBookings int64
-		if err := tx.Model(&models.Booking{}).
-			Where("room_id = ? AND status IN ? AND check_in < ? AND check_out > ?",
-				in.RoomID,
-				[]string{"pending", "accepted", "confirmed"},
-				in.CheckOut,
-				in.CheckIn,
-			).
-			Count(&conflictingBookings).Error; err != nil {
+		if err := checkStay(tx, in.RoomID, in.CheckIn, in.CheckOut, 0); err != nil {
 			return err
 		}
-		if conflictingBookings > 0 {
-			return errors.New("selected dates overlap an existing reservation")
-		}
 
-		var conflictingBlocks int64
-		if err := tx.Model(&models.AvailabilityBlock{}).
-			Where("room_id = ? AND start_date < ? AND end_date >= ?",
-				in.RoomID,
-				in.CheckOut,
-				in.CheckIn,
-			).
-			Count(&conflictingBlocks).Error; err != nil {
+		price, err := s.quote(tx, room, in.CheckIn, in.CheckOut, in.Guests)
+		if err != nil {
 			return err
 		}
-		if conflictingBlocks > 0 {
-			return errors.New("selected dates overlap a blocked period")
+		if in.ExpectedTotalCents != nil && *in.ExpectedTotalCents != price.TotalCents {
+			return ErrPriceChanged
 		}
-
 		created = models.Booking{
+			NightlyCents: &price.NightlyCents, TotalCents: &price.TotalCents,
 			UserID:      userID,
+			GuestName:   in.GuestName,
+			GuestEmail:  in.GuestEmail,
+			GuestPhone:  in.GuestPhone,
+			GuestNotes:  strings.TrimSpace(in.Notes),
 			RoomID:      in.RoomID,
 			TicketToken: token,
 			CheckIn:     in.CheckIn,
@@ -124,7 +117,16 @@ func (s *Service) CreateTicket(in CreateTicketInput) (*models.Booking, string, e
 			Status:      "pending",
 		}
 
-		return tx.Create(&created).Error
+		expiry := time.Now().Add(24 * time.Hour)
+		if verifying {
+			created.Status = "verifying"
+			expiry = time.Now().Add(15 * time.Minute)
+		}
+		created.ExpiresAt = &expiry
+		if err := tx.Create(&created).Error; err != nil {
+			return err
+		}
+		return recordEvent(tx, created.ID, created.Status)
 	})
 	if err != nil {
 		return nil, "", err
@@ -143,21 +145,11 @@ func (s *Service) GetBookingByTicketToken(token string) (*models.Booking, *model
 	err := s.db.
 		Preload("User").
 		Preload("Room").
-		Where("ticket_token = ?", token).
+		Where("ticket_token = ?", cleaned).
 		First(&b).Error
 	if err != nil {
 		return nil, nil, err
 	}
 
-	var rm models.Room
-	if err := s.db.First(&rm, b.RoomID).Error; err != nil {
-		for _, fallback := range catalog.DefaultRooms() {
-			if fallback.ID == b.RoomID {
-				rm = fallback
-				break
-			}
-		}
-	}
-
-	return &b, &rm, nil
+	return &b, &b.Room, nil
 }

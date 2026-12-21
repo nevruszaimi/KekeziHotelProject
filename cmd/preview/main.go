@@ -9,10 +9,15 @@ import (
 	"path/filepath"
 
 	"KekeziHotelProject/internal/booking"
+	"KekeziHotelProject/internal/catalog"
 	"KekeziHotelProject/internal/models"
 )
 
 type NavPageData struct {
+	Hotel     models.Hotel
+	Preview   bool
+	Guide     *catalog.Guide
+	Guides    []catalog.Guide
 	LoggedIn  bool
 	IsHost    bool
 	UserEmail string
@@ -67,16 +72,26 @@ func renderToFile(tmplName, outPath string, data any) error {
 }
 
 func main() {
-	outDir := "dist"
-	_ = os.RemoveAll(outDir)
+	outDir := os.Getenv("PREVIEW_OUTPUT")
+	if outDir == "" {
+		outDir = "dist"
+	}
 
 	if err := copyDir(filepath.Join("web", "static"), filepath.Join(outDir, "static")); err != nil {
 		log.Fatal(err)
 	}
 
-	nav := NavPageData{}
-	rooms := booking.DefaultCatalogRooms()
+	nav := NavPageData{Hotel: catalog.Hotel(), Preview: true, Guides: catalog.Guides()}
+	for _, guide := range nav.Guides {
+		page := nav
+		page.Guide = &guide
+		if err := renderToFile("city.html", filepath.Join(outDir, "city", guide.Slug, "index.html"), page); err != nil {
+			log.Fatal(err)
+		}
+	}
+	rooms := catalog.DefaultRooms()
 	for i := range rooms {
+		booking.HydrateRoomPresentation(&rooms[i])
 		if rooms[i].ID == 0 {
 			rooms[i].ID = uint(i + 1)
 		}
@@ -107,5 +122,5 @@ func main() {
 		}
 	}
 
-	fmt.Println("Generated static preview in ./dist")
+	fmt.Println("Generated static preview in", outDir)
 }

@@ -1,6 +1,7 @@
 package booking
 
 import (
+	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -66,7 +67,13 @@ func resolveRoomsBaseDir() string {
 }
 
 func resolveRoomFolder(baseDir string, room models.Room) string {
-	candidates := []string{strings.TrimSpace(room.Name)}
+	candidates := []string{}
+	for _, catalogRoom := range catalog.DefaultRooms() {
+		if room.Slug == catalogRoom.Slug {
+			candidates = append(candidates, catalogRoom.Name)
+			break
+		}
+	}
 	for _, folder := range knownRoomFolders {
 		if strings.EqualFold(strings.TrimSpace(room.Name), folder) ||
 			strings.Contains(strings.ToLower(room.Slug), strings.ReplaceAll(strings.ToLower(folder), " ", "-")) {
@@ -106,13 +113,13 @@ func LoadFolderImagesForRoom(room models.Room) []models.RoomImage {
 	baseDir := resolveRoomsBaseDir()
 	folder := resolveRoomFolder(baseDir, room)
 	if folder == "" {
-		return room.Images
+		return nil
 	}
 
 	dirPath := filepath.Join(baseDir, folder)
 	entries, err := os.ReadDir(dirPath)
 	if err != nil {
-		return room.Images
+		return nil
 	}
 
 	var files []string
@@ -130,7 +137,7 @@ func LoadFolderImagesForRoom(room models.Room) []models.RoomImage {
 	})
 
 	if len(files) == 0 {
-		return room.Images
+		return nil
 	}
 
 	imgs := make([]models.RoomImage, 0, len(files))
@@ -180,9 +187,22 @@ func HydrateRoomPresentation(room *models.Room) {
 		return
 	}
 	if folderImgs := LoadFolderImagesForRoom(*room); len(folderImgs) > 0 {
-		room.Images = folderImgs
+		room.Images = append(room.Images, folderImgs...)
 	}
-	if len(room.Amenities) == 0 {
-		room.Amenities = DefaultAmenitiesForRoom(*room)
+	if room.Gallery != "" {
+		var order []string
+		if json.Unmarshal([]byte(room.Gallery), &order) == nil {
+			choices := map[string]models.RoomImage{}
+			for _, img := range room.Images {
+				choices[img.URL] = img
+			}
+			room.Images = nil
+			for _, url := range order {
+				if image, ok := choices[url]; ok {
+					room.Images = append(room.Images, image)
+					delete(choices, url)
+				}
+			}
+		}
 	}
 }

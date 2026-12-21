@@ -3,15 +3,20 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Reservation — Hotel SS KEKEZI</title>
+    <title>My Reservation — {{.Hotel.Name}}</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/rooms.css" />
+    <meta name="theme-color" content="#3a2c22">
+    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    <link rel="manifest" href="/static/hotel.webmanifest">
+    <script defer src="/static/js/install.js"></script>
+<link rel="stylesheet" href="/static/css/experience.css">
 </head>
 <body>
 <header class="site-header" id="site-header">
     <div class="container header-inner">
-        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
         </a>
         <button type="button" class="menu-toggle" id="nav-drawer-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-drawer">
             <span></span><span></span><span></span>
@@ -23,8 +28,8 @@
 
 <aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
     <div class="nav-drawer-head">
-        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
         </a>
         <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
     </div>
@@ -76,14 +81,17 @@
                 </div>
             </div>
 
+            {{with .Booking.StayPrice}}<p class="stay-note"><strong>{{.}}</strong></p>{{end}}
             <div class="stay-card-foot">
                 <p class="stay-note">
-                    {{if eq .Booking.Status "accepted"}}
-                    Confirmed &middot; Check-in 12:30 – 21:30
+                    {{if or (eq .Booking.Status "accepted") (eq .Booking.Status "confirmed")}}
+                    Confirmed &middot; Check-in {{.Hotel.CheckIn}}
                     {{else if eq .Booking.Status "declined"}}
                     Request declined by the host.
                     {{else if eq .Booking.Status "cancelled"}}
                     This reservation was cancelled.
+                    {{else if eq .Booking.Status "expired"}}The hold has expired. Please choose dates again.
+                    {{else if eq .Booking.Status "verifying"}}Check your email to verify within 15 minutes.
                     {{else}}
                     Pending host review.
                     {{end}}
@@ -105,7 +113,7 @@
     </div>
 
     <div class="stay-directions-bar">
-        <span>Rruga e Zejtar&euml;ve, Gjirokast&euml;r &middot; Check-in 12:30 – 21:30</span>
+        <span>{{.Hotel.Address}} &middot; Check-in {{.Hotel.CheckIn}}</span>
         <a href="/#directions">Map &amp; Directions &rarr;</a>
     </div>
 </main>
@@ -113,8 +121,8 @@
 
 <footer class="site-footer">
     <div class="container footer-inner">
-        <span>Hotel SS KEKEZI</span>
-        <span>Go 1.27 &middot; PostgreSQL</span>
+        <span>{{.Hotel.Name}}</span>
+        <a href="/#hotel-map">Contact &amp; directions</a>
     </div>
 </footer>
 

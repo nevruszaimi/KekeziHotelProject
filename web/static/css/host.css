@@ -310,3 +310,109 @@
         width: 100%;
     }
 }
+
+.host-booking-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 18px;
+    border: 1px solid rgba(58, 44, 34, 0.12);
+    border-radius: 14px;
+    background: #FCFBF8;
+}
+
+.host-booking-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.host-booking-head h3 {
+    margin: 0;
+    font-size: 1.08rem;
+    color: #1F1D1A;
+}
+
+.host-status-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+.host-status-pill.is-accepted {
+    background: #E8F2E8;
+    color: #234723;
+}
+
+.host-status-pill.is-pending {
+    background: #F7EFE1;
+    color: #7A5418;
+}
+
+.host-status-pill.is-declined,
+.host-status-pill.is-cancelled {
+    background: #F6E6E6;
+    color: #7A2323;
+}
+
+.host-booking-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+    padding: 12px 0;
+    border-top: 1px solid rgba(58, 44, 34, 0.08);
+    border-bottom: 1px solid rgba(58, 44, 34, 0.08);
+}
+
+.host-booking-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.host-booking-cell small {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #7B6F63;
+}
+
+.host-booking-cell strong {
+    font-size: 0.92rem;
+    color: #1F1D1A;
+}
+
+.host-booking-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.host-ticket-link {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #5C4632;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.host-booking-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.host-booking-actions .btn-outline,
+.host-booking-actions .btn-primary {
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}

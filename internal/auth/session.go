@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/mail"
 	"os"
 	"strconv"
 	"strings"
@@ -42,7 +43,7 @@ func NewManager(db *gorm.DB) *Manager {
 		if _, err := rand.Read(buf); err == nil {
 			secretStr = hex.EncodeToString(buf)
 		} else {
-			secretStr = "kekezi-local-dev-secret-change-in-prod"
+			panic("cannot generate session secret")
 		}
 	}
 
@@ -73,37 +74,38 @@ func (m *Manager) Authenticate(email, password string) (*models.User, error) {
 		return nil, errors.New("invalid email or password")
 	}
 
-	if normalized == m.hostEmail && user.Role != models.RoleHost {
-		user.Role = models.RoleHost
-		_ = m.db.Model(&user).Update("role", models.RoleHost).Error
-	}
-
 	return &user, nil
 }
+
+var ErrRegistered = errors.New("sign in or check your verification email")
 
 func (m *Manager) RegisterCustomer(fullName, email, phone, password string) (*models.User, error) {
 	fullName = strings.TrimSpace(fullName)
 	normalized := strings.ToLower(strings.TrimSpace(email))
 	phone = strings.TrimSpace(phone)
 
-	if fullName == "" || normalized == "" || len(password) < 8 {
+	addr, parseErr := mail.ParseAddress(normalized)
+	if parseErr != nil || addr.Address != normalized || strings.Contains(normalized, "|") || len(normalized) > 180 || len(fullName) > 120 || len(phone) > 40 || len(password) > 72 || fullName == "" || normalized == "" || len(password) < 8 {
 		return nil, errors.New("name, valid email, and password (8+ chars) are required")
 	}
 
+	if disposableEmail(normalized) {
+		return nil, errors.New("please use a permanent email address for verification")
+	}
 	if normalized == m.hostEmail {
-		return nil, errors.New("this email is reserved for the hotel host")
+		return nil, ErrRegistered
 	}
 
 	var existing models.User
 	if err := m.db.Where("LOWER(email) = ?", normalized).First(&existing).Error; err == nil {
-		return nil, errors.New("an account with this email already exists")
+		return nil, ErrRegistered
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, fmt.Errorf("lookup user: %w", err)
+		return nil, errors.New("account registration unavailable")
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
+		return nil, errors.New("account registration unavailable")
 	}
 
 	user := models.User{
@@ -115,7 +117,7 @@ func (m *Manager) RegisterCustomer(fullName, email, phone, password string) (*mo
 	}
 
 	if err := m.db.Create(&user).Error; err != nil {
-		return nil, fmt.Errorf("create user: %w", err)
+		return nil, errors.New("account registration unavailable")
 	}
 
 	return &user, nil
@@ -131,7 +133,7 @@ func (m *Manager) SetSessionCookie(w http.ResponseWriter, user *models.User) {
 		Name:     SessionCookieName,
 		Value:    token,
 		Path:     "/",
-		HttpOnly: true,
+		HttpOnly: true, Secure: os.Getenv("COOKIE_SECURE") == "true",
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   7 * 24 * 60 * 60,
 	})
@@ -142,7 +144,7 @@ func (m *Manager) ClearSessionCookie(w http.ResponseWriter) {
 		Name:     SessionCookieName,
 		Value:    "",
 		Path:     "/",
-		HttpOnly: true,
+		HttpOnly: true, Secure: os.Getenv("COOKIE_SECURE") == "true",
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	})
@@ -187,8 +189,11 @@ func (m *Manager) ReadSession(r *http.Request) (*SessionData, bool) {
 	}
 
 	role := models.UserRole(parts[2])
-	if strings.ToLower(parts[1]) == m.hostEmail {
-		role = models.RoleHost
+	if role == models.RoleHost {
+		var current models.User
+		if !strings.EqualFold(parts[1], m.hostEmail) || m.db.Select("role", "email").First(&current, uid).Error != nil || current.Role != models.RoleHost || !strings.EqualFold(current.Email, m.hostEmail) {
+			return nil, false
+		}
 	}
 
 	return &SessionData{
@@ -204,22 +209,9 @@ func (m *Manager) sign(payload string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func (m *Manager) CreateAccountFromBooking(w http.ResponseWriter, fullName, email, phone, password string) (*models.User, error) {
-	name := strings.TrimSpace(fullName)
-	if name == "" {
-		cleanedEmail := strings.ToLower(strings.TrimSpace(email))
-		if idx := strings.Index(cleanedEmail, "@"); idx > 0 {
-			name = cleanedEmail[:idx]
-		} else {
-			name = "Guest"
-		}
-	}
-
-	user, err := m.RegisterCustomer(name, email, phone, password)
-	if err != nil {
-		return nil, err
-	}
-
-	m.SetSessionCookie(w, user)
-	return user, nil
+// RegisterIn participates in the caller's reservation transaction.
+func (m *Manager) RegisterIn(tx *gorm.DB, name, email, phone, password string) (*models.User, error) {
+	scoped := *m
+	scoped.db = tx
+	return scoped.RegisterCustomer(name, email, phone, password)
 }

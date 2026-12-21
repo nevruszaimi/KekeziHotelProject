@@ -1,9 +1,12 @@
 package booking
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"net/mail"
 	"strconv"
 	"strings"
 	"time"
@@ -11,7 +14,6 @@ import (
 	"gorm.io/gorm"
 
 	"KekeziHotelProject/internal/auth"
-	"KekeziHotelProject/internal/catalog"
 	"KekeziHotelProject/internal/models"
 )
 
@@ -31,23 +33,26 @@ type AvailabilityResponse struct {
 }
 
 type CreateReservationRequest struct {
-	Slug            string `json:"slug"`
-	CheckIn         string `json:"check_in"`
-	CheckOut        string `json:"check_out"`
-	Guests          int    `json:"guests"`
-	GuestName       string `json:"guest_name"`
-	GuestEmail      string `json:"guest_email"`
-	GuestPhone      string `json:"guest_phone"`
-	Password        string `json:"password"`
-	ConfirmPassword string `json:"confirm_password"`
-	Notes           string `json:"notes"`
+	ExpectedTotalCents *int64 `json:"expected_total_cents"`
+	Slug               string `json:"slug"`
+	CheckIn            string `json:"check_in"`
+	CheckOut           string `json:"check_out"`
+	Guests             int    `json:"guests"`
+	GuestName          string `json:"guest_name"`
+	GuestEmail         string `json:"guest_email"`
+	GuestPhone         string `json:"guest_phone"`
+	Password           string `json:"password"`
+	ConfirmPassword    string `json:"confirm_password"`
+	Notes              string `json:"notes"`
 }
 
 type CreateReservationResponse struct {
-	ID          uint   `json:"id"`
-	TicketToken string `json:"ticket_token"`
-	TicketURL   string `json:"ticket_url"`
-	Status      string `json:"status"`
+	NightlyCents *int64 `json:"nightly_cents"`
+	TotalCents   *int64 `json:"total_cents"`
+	ID           uint   `json:"id"`
+	TicketToken  string `json:"ticket_token"`
+	TicketURL    string `json:"ticket_url"`
+	Status       string `json:"status"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
@@ -57,40 +62,43 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func (s *Service) HandleRoomAvailability(w http.ResponseWriter, r *http.Request) {
-	slug := strings.TrimSpace(r.PathValue("slug"))
+	var result AvailabilityResponse
+	err := s.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		var err error
+		result, err = loadAvailability(tx, strings.TrimSpace(r.PathValue("slug")))
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		code, msg := HTTPError(err)
+		writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	writeJSON(w, 200, result)
+}
+
+func loadAvailability(db *gorm.DB, slug string) (AvailabilityResponse, error) {
 	if slug == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing room slug"})
-		return
+		return AvailabilityResponse{}, ErrInvalid
 	}
-
 	var room models.Room
-	if err := s.db.Preload("OccupancyRates").Where("slug = ?", slug).First(&room).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "room not found"})
-			return
-		}
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load room"})
-		return
+	if err := db.Preload("OccupancyRates").Where("slug = ? AND is_active", slug).First(&room).Error; err != nil {
+		return AvailabilityResponse{}, err
 	}
-
 	occupancyRates := make(map[string]float64, len(room.OccupancyRates))
 	for _, r := range room.OccupancyRates {
 		occupancyRates[strconv.Itoa(r.Guests)] = r.NightlyRate
 	}
 
 	var blocks []models.AvailabilityBlock
-	if err := s.db.Where("room_id = ?", room.ID).Order("start_date ASC").Find(&blocks).Error; err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load availability blocks"})
-		return
+	if err := db.Where("room_id = ?", room.ID).Order("start_date ASC").Find(&blocks).Error; err != nil {
+		return AvailabilityResponse{}, err
 	}
 
 	var bookings []models.Booking
-	if err := s.db.
-		Where("room_id = ? AND status IN ?", room.ID, []string{"accepted", "confirmed"}).
+	if err := roomBookings(db, room.ID, holdingStatuses()).
 		Order("check_in ASC").
 		Find(&bookings).Error; err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load bookings"})
-		return
+		return AvailabilityResponse{}, err
 	}
 
 	ranges := make([]UnavailableRange, 0, len(blocks)+len(bookings))
@@ -109,139 +117,42 @@ func (s *Service) HandleRoomAvailability(w http.ResponseWriter, r *http.Request)
 		})
 	}
 
-	writeJSON(w, http.StatusOK, AvailabilityResponse{
+	return AvailabilityResponse{
 		Slug:           room.Slug,
 		RoomName:       room.Name,
 		Capacity:       room.Capacity,
 		NightlyRate:    room.NightlyRate,
 		OccupancyRates: occupancyRates,
 		Unavailable:    ranges,
-	})
+	}, nil
 
 }
 
 func (s *Service) HandleCreateReservationWithAuth(authMgr *auth.Manager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if !auth.Allow(r, "reserve", 60) {
+			writeJSON(w, 429, map[string]string{"error": "Too many requests. Try again later."})
+			return
+		}
 		var req CreateReservationRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768))
+		if err := decoder.Decode(&req); err != nil || decoder.Decode(new(any)) != io.EOF {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON request body"})
 			return
 		}
 
-		var targetUserID uint
-		var resolvedGuestName string
-		resolvedEmail := strings.ToLower(strings.TrimSpace(req.GuestEmail))
-		resolvedPhone := strings.TrimSpace(req.GuestPhone)
-
-		var sess *auth.SessionData
-		var loggedIn bool
-		if authMgr != nil {
-			sess, loggedIn = authMgr.ReadSession(r)
-		}
-
-		if loggedIn && sess != nil && sess.UserID != 0 {
-			var existingUser models.User
-			if err := s.db.First(&existingUser, sess.UserID).Error; err != nil {
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session invalid, please log in again"})
-				return
-			}
-			targetUserID = existingUser.ID
-			resolvedGuestName = existingUser.FullName
-			if resolvedEmail == "" {
-				resolvedEmail = existingUser.Email
-			}
-			if resolvedPhone == "" {
-				resolvedPhone = existingUser.Phone
-			}
-		} else {
-			if authMgr == nil {
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "auth service unavailable"})
-				return
-			}
-			if resolvedEmail == "" {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "email is required"})
-				return
-			}
-
-			var existing models.User
-			err := s.db.Where("LOWER(email) = ?", resolvedEmail).First(&existing).Error
-			if err == nil {
-				if req.Password == "" {
-					writeJSON(w, http.StatusUnauthorized, map[string]any{
-						"error":             "An account with this email already exists. Enter your password to prove your identity and complete the booking.",
-						"requires_password": true,
-						"account_exists":    true,
-					})
-					return
-				}
-
-				authedUser, authErr := authMgr.Authenticate(resolvedEmail, req.Password)
-				if authErr != nil {
-					writeJSON(w, http.StatusUnauthorized, map[string]any{
-						"error":             "Incorrect password for this account.",
-						"requires_password": true,
-						"account_exists":    true,
-					})
-					return
-				}
-
-				authMgr.SetSessionCookie(w, authedUser)
-				targetUserID = authedUser.ID
-				resolvedGuestName = authedUser.FullName
-			} else if errors.Is(err, gorm.ErrRecordNotFound) {
-				if req.Password == "" || req.ConfirmPassword == "" {
-					writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
-						"error":               "No account found with this email. Enter a password twice to create your account.",
-						"needs_account_setup": true,
-						"account_exists":      false,
-					})
-					return
-				}
-				if len(req.Password) < 8 {
-					writeJSON(w, http.StatusBadRequest, map[string]any{
-						"error":               "Password must be at least 8 characters.",
-						"needs_account_setup": true,
-						"account_exists":      false,
-					})
-					return
-				}
-				if req.Password != req.ConfirmPassword {
-					writeJSON(w, http.StatusBadRequest, map[string]any{
-						"error":               "Passwords do not match. Please enter the same password twice.",
-						"needs_account_setup": true,
-						"account_exists":      false,
-					})
-					return
-				}
-
-				guestName := strings.TrimSpace(req.GuestName)
-				if guestName == "" {
-					if atIdx := strings.Index(resolvedEmail, "@"); atIdx > 0 {
-						guestName = resolvedEmail[:atIdx]
-					} else {
-						guestName = "Guest"
-					}
-				}
-
-				newUser, regErr := authMgr.RegisterCustomer(guestName, resolvedEmail, resolvedPhone, req.Password)
-				if regErr != nil {
-					writeJSON(w, http.StatusBadRequest, map[string]any{
-						"error":               regErr.Error(),
-						"needs_account_setup": true,
-						"account_exists":      false,
-					})
-					return
-				}
-
-				authMgr.SetSessionCookie(w, newUser)
-				targetUserID = newUser.ID
-				resolvedGuestName = newUser.FullName
-			} else {
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to check account"})
+		email := strings.TrimSpace(req.GuestEmail)
+		if email != "" {
+			addr, err := mail.ParseAddress(email)
+			if err != nil || addr.Address != email || len(email) > 180 {
+				writeJSON(w, 400, map[string]string{"error": "invalid email address"})
 				return
 			}
 		}
-
+		if len(req.GuestPhone) > 40 || len(req.GuestName) > 120 || len(req.Notes) > 2000 || len(req.Password) > 72 {
+			writeJSON(w, 400, map[string]string{"error": "contact details, notes or password too long"})
+			return
+		}
 		slug := strings.TrimSpace(req.Slug)
 		if slug == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "room slug is required"})
@@ -249,28 +160,7 @@ func (s *Service) HandleCreateReservationWithAuth(authMgr *auth.Manager) http.Ha
 		}
 
 		var room models.Room
-		err := s.db.Where("slug = ?", slug).First(&room).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			for _, fallback := range catalog.DefaultRooms() {
-				if fallback.Slug == slug {
-					room = models.Room{
-						Name:        fallback.Name,
-						Slug:        fallback.Slug,
-						RoomNumber:  fallback.RoomNumber,
-						Description: fallback.Description,
-						Capacity:    fallback.Capacity,
-						NightlyRate: fallback.NightlyRate,
-						IsActive:    fallback.IsActive,
-					}
-					if createErr := s.db.Where("slug = ?", slug).FirstOrCreate(&room).Error; createErr != nil {
-						writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to initialize room"})
-						return
-					}
-					err = nil
-					break
-				}
-			}
-		}
+		err := s.db.Where("slug = ? AND is_active", slug).First(&room).Error
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				writeJSON(w, http.StatusNotFound, map[string]string{"error": "room not found"})
@@ -297,29 +187,160 @@ func (s *Service) HandleCreateReservationWithAuth(authMgr *auth.Manager) http.Ha
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "check_out must be after check_in"})
 			return
 		}
+		if s.pastCheckIn(checkIn, time.Now()) {
+			writeJSON(w, 400, map[string]string{"error": "check-in date cannot be in the past"})
+			return
+		}
+		var register bool
+		var targetUserID uint
+		var resolvedGuestName string
+		resolvedEmail := strings.ToLower(strings.TrimSpace(req.GuestEmail))
+		resolvedPhone := strings.TrimSpace(req.GuestPhone)
 
-		if strings.TrimSpace(resolvedGuestName) == "" {
+		var sess *auth.SessionData
+		var loggedIn bool
+		if authMgr != nil {
+			sess, loggedIn = authMgr.ReadSession(r)
+		}
+
+		if loggedIn && sess != nil && sess.UserID != 0 {
+			var existingUser models.User
+			if err := s.db.First(&existingUser, sess.UserID).Error; err != nil {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session invalid, please log in again"})
+				return
+			}
+			if existingUser.VerifiedAt == nil && existingUser.Role != models.RoleHost {
+				authMgr.SetVerificationContext(w, existingUser.ID)
+				writeJSON(w, 202, map[string]string{"verification_url": "/verify"})
+				return
+			}
+			targetUserID = existingUser.ID
+			resolvedGuestName = existingUser.FullName
+			if resolvedEmail == "" {
+				resolvedEmail = existingUser.Email
+			}
+			if resolvedPhone == "" {
+				resolvedPhone = existingUser.Phone
+			}
+		} else {
+			if authMgr == nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "auth service unavailable"})
+				return
+			}
+			if resolvedEmail == "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "email is required"})
+				return
+			}
+
+			if req.Password == "" {
+				writeJSON(w, 422, map[string]any{"needs_account_setup": true, "error": "Create an account to verify your request, or sign in with your existing password."})
+				return
+			}
+			if req.ConfirmPassword == "" && !auth.Allow(r, "login", 20) {
+				writeJSON(w, 429, map[string]string{"error": "Try again later"})
+				return
+			}
+			invalidLogin := func() {
+				writeJSON(w, 401, map[string]any{"requires_password": true, "error": "Sign in with your email and password or create an account."})
+			}
+			var existing models.User
+			err := s.db.Where("LOWER(email) = ?", resolvedEmail).First(&existing).Error
+			if err == nil {
+				// A returning customer can also sign in through the account setup prompt.
+				if req.ConfirmPassword != "" && !auth.Allow(r, "login", 20) {
+					writeJSON(w, 429, map[string]string{"error": "Try again later"})
+					return
+				}
+				authedUser, authErr := authMgr.Authenticate(resolvedEmail, req.Password)
+				if authErr != nil {
+					invalidLogin()
+					return
+				}
+				if authedUser.VerifiedAt == nil && authedUser.Role != models.RoleHost {
+					authMgr.SetVerificationContext(w, authedUser.ID)
+					writeJSON(w, 202, map[string]string{"verification_url": "/verify"})
+					return
+				}
+				authMgr.SetSessionCookie(w, authedUser)
+				targetUserID = authedUser.ID
+				resolvedGuestName = authedUser.FullName
+				if resolvedPhone == "" {
+					resolvedPhone = authedUser.Phone
+				}
+			} else if errors.Is(err, gorm.ErrRecordNotFound) {
+				if req.ConfirmPassword == "" {
+					invalidLogin()
+					return
+				}
+				register = true
+				resolvedGuestName = strings.TrimSpace(req.GuestName)
+			} else {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to check account"})
+				return
+			}
+		}
+
+		if !register && strings.TrimSpace(resolvedGuestName) == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "guest name is required"})
 			return
 		}
 
-		bookingRecord, ticketToken, err := s.CreateTicket(CreateTicketInput{
-			UserID:     targetUserID,
-			RoomID:     room.ID,
-			CheckIn:    checkIn,
-			CheckOut:   checkOut,
-			Guests:     req.Guests,
-			GuestName:  resolvedGuestName,
-			GuestEmail: resolvedEmail,
-			GuestPhone: resolvedPhone,
-			Notes:      strings.TrimSpace(req.Notes),
-		})
+		input := CreateTicketInput{
+			ExpectedTotalCents: req.ExpectedTotalCents,
+			UserID:             targetUserID,
+			RoomID:             room.ID,
+			CheckIn:            checkIn,
+			CheckOut:           checkOut,
+			Guests:             req.Guests,
+			GuestName:          resolvedGuestName,
+			GuestEmail:         resolvedEmail,
+			GuestPhone:         resolvedPhone,
+			Notes:              strings.TrimSpace(req.Notes),
+		}
+		var bookingRecord *models.Booking
+		var ticketToken string
+		if register {
+			var dest string
+			dest, err = authMgr.RegisterAndVerify(w, r, auth.Signup{Name: resolvedGuestName, Email: resolvedEmail, Phone: resolvedPhone, Password: req.Password, Confirmation: req.ConfirmPassword}, func(tx *gorm.DB, user *models.User) (uint, error) {
+				input.UserID = user.ID
+				input.GuestName, input.GuestPhone, input.GuestEmail = user.FullName, user.Phone, user.Email
+				scoped := *s
+				scoped.db = tx
+				var createErr error
+				bookingRecord, _, createErr = scoped.create(input, true)
+				if createErr != nil {
+					return 0, createErr
+				}
+				return bookingRecord.ID, nil
+			})
+			if errors.Is(err, auth.ErrRegistered) {
+				invalid := map[string]any{"error": err.Error(), "requires_password": true}
+				writeJSON(w, 401, invalid)
+				return
+			}
+			if problem, ok := err.(*auth.SignupError); ok {
+				writeJSON(w, problem.Status, map[string]any{"error": problem.Message, "needs_account_setup": problem.Status == 400})
+				return
+			}
+			if err == nil {
+				writeJSON(w, 202, map[string]any{"verification_url": dest, "status": "verifying", "nightly_cents": bookingRecord.NightlyCents, "total_cents": bookingRecord.TotalCents})
+				return
+			}
+		} else {
+			bookingRecord, ticketToken, err = s.CreateTicket(input)
+		}
 		if err != nil {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+			if errors.Is(err, ErrPriceChanged) {
+				writeJSON(w, 409, map[string]any{"error": err.Error(), "price_changed": true})
+				return
+			}
+			code, msg := HTTPError(err)
+			writeJSON(w, code, map[string]string{"error": msg})
 			return
 		}
 
 		writeJSON(w, http.StatusCreated, CreateReservationResponse{
+			NightlyCents: bookingRecord.NightlyCents, TotalCents: bookingRecord.TotalCents,
 			ID:          bookingRecord.ID,
 			TicketToken: ticketToken,
 			TicketURL:   "/ticket/" + ticketToken,
@@ -328,6 +349,15 @@ func (s *Service) HandleCreateReservationWithAuth(authMgr *auth.Manager) http.Ha
 	}
 }
 
-func (s *Service) HandleCreateReservation(w http.ResponseWriter, r *http.Request) {
-	s.HandleCreateReservationWithAuth(nil)(w, r)
+func HTTPError(err error) (int, string) {
+	switch {
+	case errors.Is(err, ErrNoRate), errors.Is(err, ErrPriceChanged), errors.Is(err, ErrCapacity), errors.Is(err, ErrChannel), errors.Is(err, ErrConflict), errors.Is(err, ErrBlocked), errors.Is(err, ErrTransition), errors.Is(err, ErrUnavailable):
+		return 409, err.Error()
+	case errors.Is(err, ErrInvalid):
+		return 400, err.Error()
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return 404, "record not found"
+	default:
+		return 500, "unable to complete request"
+	}
 }

@@ -3,15 +3,24 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>City &amp; Places — Hotel Kekezi</title>
-    <link rel="stylesheet" href="/static/css/styles.css" />
+    <title>{{with .Guide}}{{.Name}} visitor guide{{else}}Things to do in Gjirokastër{{end}} | {{.Hotel.Name}}</title>
+ <meta name="description" content="{{with .Guide}}{{.Intro}}{{else}}Plan a castle walk, an evening in the Old Bazaar or a stop in Tepelenë on the way to {{.Hotel.Name}}.{{end}}">
+ <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/city.css" />
+    <meta name="theme-color" content="#3a2c22">
+    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    {{if not .Preview}}<link rel="manifest" href="/static/hotel.webmanifest">
+    <script defer src="/static/js/install.js"></script>{{end}}
+<link rel="stylesheet" href="/static/css/experience.css">
+    <link rel="stylesheet" href="/static/css/public.css">
+    <script defer src="/static/js/public.js"></script>
+{{with .Guide}}<script type="application/ld+json">{"@context":"https://schema.org","@type":"TouristAttraction","name":{{.Name}},"description":{{.Intro}},"geo":{"@type":"GeoCoordinates","latitude":{{.Lat}},"longitude":{{.Lon}}}}</script>{{end}}
 </head>
-<body>
+<body class="guest city" data-guide="{{with .Guide}}{{.Slug}}{{else}}overview{{end}}">
 <header class="site-header">
     <div class="container header-inner">
-        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img" />
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img" />
         </a>
 
         <button
@@ -33,8 +42,8 @@
 
 <aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
     <div class="nav-drawer-head">
-        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
         </a>
         <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
     </div>
@@ -53,89 +62,87 @@
             <button type="submit">Logout</button>
         </form>
         {{else}}
-        <a href="/login">Login</a>
+        {{if not .Preview}}<a href="/login">Login</a>{{end}}
         {{end}}
     </nav>
 </aside>
 
 <main class="container main-layout">
     <section class="hotel-content">
+        {{with .Guide}}
+        {{template "landmark" .}}
+        {{else}}
+        <figure class="guide-photo">
+            <img src="/static/images/hotel-history.jpg" fetchpriority="high" alt="Stone paving and timber-fronted shops in the Old Bazaar">
+            <figcaption>Gjirokastër · The Old Bazaar near {{.Hotel.Name}}</figcaption>
+        </figure>
+        {{end}}
         <div class="hero-card">
             <span class="badge">Local Guide</span>
-            <h1>City &amp; Places Around the Hotel</h1>
-            <p class="lead">
-                Nearby spots, practical movement tips, and easy ways to reach key areas in the city from Hotel Kekezi.
-            </p>
-            <div class="hero-actions">
-                <a href="/" class="btn-outline">Back to Home</a>
-                <a href="/rooms" class="btn-outline">View Rooms</a>
-            </div>
-        </div>
-
-        <div class="panel place-card">
-            <div class="place-header">
-                <h2>Coastal Promenade &amp; Beaches</h2>
-                <span class="place-tag">Walk / Short Drive</span>
-            </div>
-            <p>
-                Demo place description goes here—waterside walkways, cafes, and swimming spots reachable from the hotel without crossing heavy downtown traffic.
-            </p>
-            <div class="place-meta">
-                <span>Local Spot</span>
-                <span>Easy Access</span>
-            </div>
-        </div>
-
-        <div class="panel place-card">
-            <div class="place-header">
-                <h2>Historic Center &amp; Viewpoints</h2>
-                <span class="place-tag">Sightseeing</span>
-            </div>
-            <p>
-                Demo landmark description goes here—scenic overlooks, local eateries, and cultural stops worth visiting during a stay.
-            </p>
-            <div class="place-meta">
-                <span>Day &amp; Evening</span>
-                <span>Parking Tips</span>
-            </div>
-        </div>
-
-        <div class="panel place-card">
-            <div class="place-header">
-                <h2>Getting Around the City</h2>
-                <span class="place-tag">Movement Help</span>
-            </div>
-            <p>
-                Demo transit and driving notes go here—which routes stay smooth at peak hours, where to leave the car, and when walking beats driving.
-            </p>
-            <div class="place-meta">
-                <span>Driving &amp; Walking</span>
-                <span>Local Tips</span>
-            </div>
-        </div>
-    </section>
+            {{with .Guide}}
+ <h1>{{.Name}}</h1><p class="lead">{{.Intro}}</p>
+ <a class="guide-location" href="https://www.openstreetmap.org/?mlat={{.Lat}}&amp;mlon={{.Lon}}#map=16/{{.Lat}}/{{.Lon}}" rel="noopener noreferrer">View {{.Name}} on the map ↗</a>
+ <p class="guide-plan">{{.Plan}}</p>
+ <aside class="guide-tip"><h2>Before you go</h2><p>{{.Tip}}</p></aside>
+ <p class="return-link">{{if eq .Slug "tepelene"}}Continuing south?{{else if eq .Slug "gjirokaster-castle"}}Follow the castle lanes back through the bazaar.{{else if eq .Slug "zekate-house"}}Look for the same timber details as you return to the old town.{{else}}Make the bazaar your starting point.{{end}} <a href="/#plan-title">Plan your stay at {{$.Hotel.Name}}</a></p>
+ <p><a href="{{.Source}}" rel="noopener noreferrer">Local visitor information</a> &middot; <a href="/city">All guides</a></p>
+ {{else}}
+ <h1>Explore Gjirokastër</h1>
+ <p class="lead">Choose a walk from {{.Hotel.Name}} or plan a stop on your way into town.</p>
+ {{end}}
+ <div class="hero-actions"><a class="btn-primary" href="/rooms">Check rooms and dates</a>
+ <a class="btn-outline" href="/#hotel-map">Hotel directions</a></div>
+ </div>
+ <h2 class="chapter">Explore the region</h2>
+ {{range .Guides}}
+ {{if or (not $.Guide) (ne .Slug $.Guide.Slug)}}
+ <article class="panel place-card" data-place="{{.Slug}}">
+ {{template "landmark" .}}
+ <div><small>{{if eq .Slug "tepelene"}}On the road{{else}}Gjirokastër{{end}}</small><h2>{{.Name}}</h2><p>{{.Intro}}</p>
+ <a class="btn-outline" href="/city/{{.Slug}}">Explore {{.Name}}</a></div></article>
+ {{end}}{{end}}
+ </section>
 
     <aside class="side-panel">
         <div class="direction-box">
             <div class="direction-header">
                 <span class="dot"></span>
-                <h2>Start From the Hotel</h2>
-            </div>
-            <p class="direction-copy">
-                Head back to the main page to view the hotel pin on the map or press Get Direction to the Hotel.
-            </p>
-            <a href="/" class="btn-primary">Go to Hotel Map &amp; Directions</a>
-        </div>
+                <h2>On the way</h2></div>
+ <p class="direction-copy">Choose stops for nearby tips. Location stays in this tab. Keep the page visible. Switching away ends assistance.</p>
+ <form id="travel">
+ {{range .Guides}}<p><label><input type="checkbox" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-radius="{{.Radius}}" data-tip="{{.Tip}}" value="{{.Name}}" {{if and $.Guide (eq .Slug $.Guide.Slug)}}checked{{end}}> {{.Name}}</label></p>{{end}}
+ <p><label><input type="checkbox" checked data-lat="{{.Hotel.Latitude}}" data-lon="{{.Hotel.Longitude}}" data-radius="3" data-tip="Use the marked approach on the hotel map for the final uphill streets." value="{{.Hotel.Name}}"> {{.Hotel.Name}}</label></p>
+ <button type="button" class="btn-primary" id="travel-toggle">Start nearby tips</button>
+ <p role="status" id="travel-status">No location requested.</p><div id="travel-tips" aria-live="polite"></div>
+ </form>
+ </div>
     </aside>
 </main>
 
 <footer class="site-footer">
     <div class="container footer-inner">
-        <span>Hotel Kekezi</span>
-        <span>Demo build · Go 1.27</span>
+        <span>{{.Hotel.Name}}</span>
+        <span>Local guide</span>
     </div>
 </footer>
 
 <script src="/static/js/app.js"></script>
+<script src="/static/js/travel.js"></script>
 </body>
 </html>
+
+{{define "landmark"}}
+<figure class="guide-photo">
+    {{if eq .Slug "old-bazaar"}}
+    <img src="/static/images/hotel-history.jpg" alt="The cobbled crossroads of Gjirokastër’s Old Bazaar">
+    <figcaption>Gjirokastër · Old Bazaar</figcaption>
+    {{else}}
+    <img src="/static/images/{{.Slug}}.jpg" alt="{{if eq .Slug "gjirokaster-castle"}}Clock tower at Gjirokastër Castle{{else if eq .Slug "zekate-house"}}The twin towers and façade of Zekate House{{else}}Tepelenë seen from the Vjosa valley{{end}}">
+    <figcaption>
+    {{if eq .Slug "gjirokaster-castle"}}Castle clock tower · <a href="https://commons.wikimedia.org/wiki/File%3AClocktower_at_Gjirokastra_Castle%2C_Gjirokastra%2C_Albania.jpg">Christoph Strässler</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>
+    {{else if eq .Slug "zekate-house"}}Zekate House · <a href="https://commons.wikimedia.org/wiki/File%3AGjirokast%C3%ABr_%E2%80%93_Zekate_House_01_%E2%80%93_front.jpg">Malenki</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+    {{else}}Vjosa valley · <a href="https://commons.wikimedia.org/wiki/File%3ATepelen%C3%AB%2C_cesta_do_m%C4%9Bsta.jpg">Aktron</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{{end}}
+    </figcaption>
+    {{end}}
+</figure>
+{{end}}

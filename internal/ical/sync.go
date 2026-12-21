@@ -1,219 +1,188 @@
 package ical
 
 import (
-	"bufio"
 	"context"
+	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
+	"KekeziHotelProject/internal/booking"
 	"KekeziHotelProject/internal/models"
-
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 type RoomFeed struct {
-	RoomID uint
-	ICSURL string
+	RoomID                 uint
+	Listing, ICSURL, Token string
 }
-
+type Status struct {
+	RoomID                                uint
+	Listing, LastSuccess, Problem, Review string
+	Missing                               []string
+	Import, Export                        bool
+}
 type Syncer struct {
-	db       *gorm.DB
-	client   *http.Client
-	feeds    []RoomFeed
-	interval time.Duration
-	location *time.Location
+	db     *gorm.DB
+	client *http.Client
+	feeds  []RoomFeed
+	mu     sync.Mutex
+	status map[uint]Status
 }
 
-func NewSyncer(db *gorm.DB, feeds []RoomFeed, interval time.Duration) *Syncer {
-	if interval <= 0 {
-		interval = 15 * time.Minute
+func NewSyncer(db *gorm.DB, feeds []RoomFeed) *Syncer {
+	s := &Syncer{db: db, feeds: feeds, status: map[uint]Status{}, client: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	for _, f := range feeds {
+		s.status[f.RoomID] = Status{RoomID: f.RoomID, Listing: f.Listing, Import: f.ICSURL != "", Export: f.Token != ""}
 	}
-	loc, err := time.LoadLocation("Europe/Tirane")
-	if err != nil {
-		loc = time.UTC
-	}
-	return &Syncer{
-		db: db,
-		client: &http.Client{
-			Timeout: 15 * time.Second,
-		},
-		feeds:    feeds,
-		interval: interval,
-		location: loc,
-	}
+	return s
 }
 
-func (s *Syncer) Start(ctx context.Context, onError func(error)) {
-	s.SyncAll(ctx, onError)
+func (s *Syncer) Status() []Status {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Status
+	for _, f := range s.feeds {
+		out = append(out, s.status[f.RoomID])
+	}
+	return out
+}
 
-	ticker := time.NewTicker(s.interval)
+func (s *Syncer) Start(ctx context.Context) {
+	ticker := time.NewTicker(15 * time.Minute)
 	defer ticker.Stop()
-
 	for {
+		for _, f := range s.feeds {
+			if f.ICSURL != "" {
+				s.Sync(ctx, f.RoomID, "")
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.SyncAll(ctx, onError)
 		}
 	}
 }
 
-func (s *Syncer) SyncAll(ctx context.Context, onError func(error)) {
-	for _, feed := range s.feeds {
-		if strings.TrimSpace(feed.ICSURL) == "" || feed.RoomID == 0 {
+func digest(v string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(v))) }
+
+func (s *Syncer) Sync(ctx context.Context, id uint, approval string) error {
+	for _, f := range s.feeds {
+		if f.RoomID != id || f.ICSURL == "" {
 			continue
 		}
-		if err := s.SyncRoomFeed(ctx, feed); err != nil && onError != nil {
-			onError(err)
-		}
-	}
-}
-
-func (s *Syncer) SyncRoomFeed(ctx context.Context, feed RoomFeed) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feed.ICSURL, nil)
-	if err != nil {
-		return fmt.Errorf("build ical request for room %d: %w", feed.RoomID, err)
-	}
-
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("fetch ical for room %d: %w", feed.RoomID, err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("ical status %d for room %d", resp.StatusCode, feed.RoomID)
-	}
-
-	blocks, err := s.parseBlocks(resp.Body, feed.RoomID)
-	if err != nil {
-		return fmt.Errorf("parse ical for room %d: %w", feed.RoomID, err)
-	}
-
-	for _, blk := range blocks {
-		if err := s.db.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "external_uid"}},
-			DoUpdates: clause.AssignmentColumns([]string{"start_date", "end_date", "updated_at"}),
-		}).Create(&blk).Error; err != nil {
-			return fmt.Errorf("upsert block for room %d: %w", feed.RoomID, err)
-		}
-	}
-
-	return nil
-}
-
-func (s *Syncer) parseBlocks(r io.Reader, roomID uint) ([]models.AvailabilityBlock, error) {
-	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	var lines []string
-
-	for scanner.Scan() {
-		line := strings.TrimRight(scanner.Text(), "\r")
-		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
-			if len(lines) > 0 {
-				lines[len(lines)-1] += strings.TrimLeft(line, " \t")
+		s.mu.Lock()
+		st := s.status[id]
+		s.mu.Unlock()
+		st.Problem = ""
+		st.Review = ""
+		st.Missing = nil
+		err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			// Serialize fetches across processes without blocking direct bookings during HTTP.
+			var acquired bool
+			if err := tx.Raw("SELECT pg_try_advisory_xact_lock(82745, ?)", id).Scan(&acquired).Error; err != nil {
+				return err
 			}
-			continue
-		}
-		lines = append(lines, line)
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
-	}
-
-	var blocks []models.AvailabilityBlock
-	inEvent := false
-	var uid string
-	var dtStart, dtEnd time.Time
-	var hasStart, hasEnd bool
-
-	for _, rawLine := range lines {
-		switch {
-		case rawLine == "BEGIN:VEVENT":
-			inEvent = true
-			uid = ""
-			dtStart = time.Time{}
-			dtEnd = time.Time{}
-			hasStart = false
-			hasEnd = false
-		case rawLine == "END:VEVENT":
-			if inEvent && hasStart && hasEnd && dtEnd.After(dtStart) {
-				if strings.TrimSpace(uid) == "" {
-					uid = fmt.Sprintf("booking-%d-%s-%s", roomID, dtStart.Format("20060102"), dtEnd.Format("20060102"))
+			if !acquired {
+				return busy
+			}
+			req, err := http.NewRequestWithContext(ctx, "GET", f.ICSURL, nil)
+			if err != nil {
+				return invalid
+			}
+			resp, err := s.client.Do(req)
+			if err != nil {
+				st.Problem = "feed unreachable"
+				return invalid
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != 200 || resp.Header.Get("Content-Range") != "" {
+				st.Problem = fmt.Sprintf("feed HTTP %d or partial response", resp.StatusCode)
+				return invalid
+			}
+			const limit = 4 << 20
+			raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+			if err != nil || len(raw) > limit {
+				return invalid
+			}
+			events, err := parse(string(raw))
+			if err != nil {
+				return err
+			}
+			prefix := fmt.Sprintf("bc:%d:%s:", id, digest(f.Listing))
+			incoming := map[string]models.AvailabilityBlock{}
+			cancelled := map[string]bool{}
+			var echoes map[string]slot
+			for uid, e := range events {
+				if strings.HasSuffix(uid, "@kekezi.invalid") {
+					if echoes == nil {
+						rows, err := slots(tx, f)
+						if err != nil {
+							return err
+						}
+						echoes = map[string]slot{}
+						for _, r := range rows {
+							echoes[r.uid] = r
+						}
+					}
+					// Never turn delayed echoes of cancelled direct stays into external reservations.
+					if row, ok := echoes[uid]; ok && !e.cancelled && (!row.start.Equal(e.start) || !row.end.Equal(e.end)) {
+						return invalid
+					}
+					continue
 				}
-				blocks = append(blocks, models.AvailabilityBlock{
-					RoomID:      roomID,
-					StartDate:   dtStart,
-					EndDate:     dtEnd,
-					Source:      "booking_com",
-					ExternalUID: uid,
-				})
-			}
-			inEvent = false
-		case inEvent:
-			colonIdx := strings.IndexByte(rawLine, ':')
-			if colonIdx <= 0 {
-				continue
-			}
-			propSpec := rawLine[:colonIdx]
-			val := strings.TrimSpace(rawLine[colonIdx+1:])
-			propName := propSpec
-			if semiIdx := strings.IndexByte(propSpec, ';'); semiIdx > 0 {
-				propName = propSpec[:semiIdx]
-			}
-			propName = strings.ToUpper(strings.TrimSpace(propName))
-
-			switch propName {
-			case "UID":
-				uid = val
-			case "DTSTART":
-				if parsed, ok := s.parseICSDate(val); ok {
-					dtStart = parsed
-					hasStart = true
+				key := prefix + digest(uid)
+				if e.cancelled {
+					cancelled[key] = true
+					continue
 				}
-			case "DTEND":
-				if parsed, ok := s.parseICSDate(val); ok {
-					dtEnd = parsed
-					hasEnd = true
+				incoming[key] = models.AvailabilityBlock{RoomID: id, Source: "booking_com", ExternalUID: key, StartDate: e.start, EndDate: e.end.AddDate(0, 0, -1)}
+			}
+			return booking.ApplyCalendar(tx, id, prefix, incoming, cancelled, func(rows []models.AvailabilityBlock) bool {
+				var review strings.Builder
+				for _, row := range rows {
+					span := row.StartDate.Format(time.DateOnly) + " through " + row.EndDate.Format(time.DateOnly)
+					fmt.Fprintln(&review, row.ID, row.ExternalUID, span)
+					st.Missing = append(st.Missing, span)
 				}
+				key := digest(review.String())
+				if key == approval {
+					st.Missing = nil
+					return true
+				}
+				st.Review = key
+				return false
+			})
+		})
+		if errors.Is(err, busy) {
+			return err
+		}
+		if err == nil {
+			st.LastSuccess = time.Now().UTC().Format(time.RFC3339)
+		} else if st.Problem == "" {
+			switch {
+			case st.Review != "":
+				st.Problem = "Missing events. Verify these dates on Booking.com before releasing them."
+			case errors.Is(err, invalid), errors.Is(err, booking.ErrConflict), errors.Is(err, booking.ErrBlocked):
+				st.Problem = err.Error()
+			default:
+				st.Problem = "Database or synchronization failure"
 			}
 		}
-	}
-
-	return blocks, nil
-}
-
-func (s *Syncer) parseICSDate(raw string) (time.Time, bool) {
-	cleaned := strings.TrimSpace(raw)
-	if len(cleaned) == 8 {
-		t, err := time.ParseInLocation("20060102", cleaned, s.location)
+		s.mu.Lock()
+		s.status[id] = st
+		s.mu.Unlock()
 		if err != nil {
-			return time.Time{}, false
+			return errors.New(st.Problem)
 		}
-		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, s.location), true
+		return nil
 	}
-
-	layouts := []string{
-		"20060102T150405Z",
-		"20060102T150405",
-	}
-	for _, layout := range layouts {
-		if strings.HasSuffix(layout, "Z") {
-			if t, err := time.Parse(layout, cleaned); err == nil {
-				inLoc := t.In(s.location)
-				return time.Date(inLoc.Year(), inLoc.Month(), inLoc.Day(), 0, 0, 0, 0, s.location), true
-			}
-		} else {
-			if t, err := time.ParseInLocation(layout, cleaned, s.location); err == nil {
-				return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, s.location), true
-			}
-		}
-	}
-
-	return time.Time{}, false
+	return errors.New("import disabled")
 }
+
+var busy = errors.New("synchronization already running")

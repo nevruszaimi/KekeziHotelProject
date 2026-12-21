@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 type UserRole string
 
@@ -18,6 +21,7 @@ type User struct {
 	Role         UserRole `gorm:"size:20;not null;default:customer"`
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	VerifiedAt   *time.Time
 	Bookings     []Booking          `gorm:"foreignKey:UserID"`
 	PushSubs     []PushSubscription `gorm:"foreignKey:UserID"`
 }
@@ -31,8 +35,11 @@ type Room struct {
 	Capacity       int                 `gorm:"not null"`
 	OccupancyRates []RoomOccupancyRate `gorm:"foreignKey:RoomID;constraint:OnDelete:CASCADE;"`
 	NightlyRate    float64             `gorm:"type:numeric(10,2);not null"`
-	ICalURL        string              `gorm:"size:500"`
-	IsActive       bool                `gorm:"not null;default:true"`
+	Gallery        string
+	Beds           string
+	Area           string
+	ICalURL        string `gorm:"size:500"`
+	IsActive       bool   `gorm:"not null;default:true"`
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Images         []RoomImage         `gorm:"foreignKey:RoomID;constraint:OnDelete:CASCADE"`
@@ -63,21 +70,37 @@ type RoomAmenity struct {
 	Label  string `gorm:"size:120;not null"`
 }
 
+func (b Booking) StayPrice() string {
+	if b.TotalCents == nil || b.NightlyCents == nil {
+		return ""
+	}
+	n, t := *b.NightlyCents, *b.TotalCents
+	return fmt.Sprintf("€%d.%02d per night · €%d.%02d total", n/100, n%100, t/100, t%100)
+}
+
 type Booking struct {
-	ID          uint      `gorm:"primaryKey"`
-	UserID      uint      `gorm:"index;not null"`
-	RoomID      uint      `gorm:"index;not null"`
-	TicketToken string    `gorm:"size:64;uniqueIndex;not null"`
-	CheckIn     time.Time `gorm:"type:date;index;not null"`
-	CheckOut    time.Time `gorm:"type:date;index;not null"`
-	Guests      int       `gorm:"not null"`
-	Status      string    `gorm:"size:30;not null;default:pending"`
-	HostNote    string    `gorm:"type:text"`
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	User        User            `gorm:"foreignKey:UserID"`
-	Room        Room            `gorm:"foreignKey:RoomID"`
-	Messages    []TicketMessage `gorm:"foreignKey:BookingID"`
+	// Null for historical stays whose original agreed price is unknown.
+	NightlyCents *int64
+	TotalCents   *int64
+	ID           uint      `gorm:"primaryKey"`
+	UserID       uint      `gorm:"index;not null"`
+	RoomID       uint      `gorm:"index;not null"`
+	TicketToken  string    `gorm:"size:64;uniqueIndex;not null"`
+	CheckIn      time.Time `gorm:"type:date;index;not null"`
+	CheckOut     time.Time `gorm:"type:date;index;not null"`
+	Guests       int       `gorm:"not null"`
+	Status       string    `gorm:"size:30;not null;default:pending"`
+	GuestName    string
+	GuestPhone   string
+	GuestEmail   string
+	GuestNotes   string
+	ExpiresAt    *time.Time `gorm:"index"`
+	HostNote     string     `gorm:"type:text"`
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	User         User            `gorm:"foreignKey:UserID"`
+	Room         Room            `gorm:"foreignKey:RoomID"`
+	Messages     []TicketMessage `gorm:"foreignKey:BookingID"`
 }
 
 type TicketMessage struct {
@@ -93,7 +116,7 @@ type TicketMessage struct {
 type PushSubscription struct {
 	ID        uint   `gorm:"primaryKey"`
 	UserID    uint   `gorm:"index;not null"`
-	Endpoint  string `gorm:"type:text;not null"`
+	Endpoint  string `gorm:"type:text;not null;uniqueIndex"`
 	P256dh    string `gorm:"type:text;not null"`
 	Auth      string `gorm:"type:text;not null"`
 	CreatedAt time.Time
@@ -110,6 +133,42 @@ type AvailabilityBlock struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Room        Room `gorm:"foreignKey:RoomID"`
+}
+
+type Verification struct {
+	UserID    uint `gorm:"primaryKey;autoIncrement:false"`
+	BookingID uint
+	Digest    string `gorm:"uniqueIndex;not null"`
+	ExpiresAt time.Time
+	UpdatedAt time.Time
+}
+
+type BookingEvent struct {
+	ID        uint
+	BookingID uint `gorm:"index;not null"`
+	Status    string
+	CreatedAt time.Time
+}
+
+// Only events committed after installation enqueue customer mail.
+type ReservationMail struct {
+	EventID     uint `gorm:"primaryKey;autoIncrement:false"`
+	Attempts    int
+	NextAttempt time.Time `gorm:"index"`
+}
+
+type PushDelivery struct {
+	ID             uint
+	SubscriptionID uint `gorm:"index"`
+	EventID        uint
+	Attempts       int
+	NextAttempt    time.Time `gorm:"index"`
+}
+type Hotel struct {
+	ID                                                              uint
+	Name, Intro, Email, Phone, Address, CheckIn, CheckOut, Policies string
+	Latitude, Longitude                                             float64
+	UpdatedAt                                                       time.Time
 }
 
 type ArrivalState struct {

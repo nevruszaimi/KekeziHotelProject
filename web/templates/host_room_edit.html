@@ -6,7 +6,11 @@
     <title>Edit {{.Room.Name}} — Hotel SS KEKEZI</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/rooms.css" />
-</head>
+    <meta name="theme-color" content="#3a2c22">
+    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    <link rel="manifest" href="/static/hotel.webmanifest">
+    <script defer src="/static/js/install.js"></script>
+<link rel="stylesheet" href="/static/css/management.css"></head>
 <body>
 <header class="site-header" id="site-header">
     <div class="container header-inner">
@@ -38,7 +42,8 @@
     </nav>
 </aside>
 
-<main class="container stay-page">
+<main class="container desk">
+<nav class="desk-nav"><a href="/host">Today</a><a href="/host#stays">Stays</a><a href="/host#calendar">Calendar</a><a aria-current="page" href="/host#rooms">Rooms</a><a href="/host#settings">Settings</a></nav>
     <header class="stay-page-head">
         <span class="badge">Host Mode &middot; Edit Room</span>
         <h1>{{.Room.Name}}</h1>
@@ -52,7 +57,10 @@
     <!-- 1. Details, Pricing & Amenities -->
     <form method="POST" action="/host/rooms/{{.Room.Slug}}" class="stay-card edit-form">
         <div class="edit-section">
-            <h2>Basic Info</h2>
+            <h2>Room details</h2><div class="filters">
+<label>Unit number<input maxlength="30" name="room_number" value="{{.Room.RoomNumber}}"></label>
+<label>Beds<input maxlength="120" name="beds" value="{{.Room.Beds}}"></label>
+<label>Floor area<input maxlength="40" name="area" value="{{.Room.Area}}" placeholder="Include units"></label></div>
             <div class="booking-grid-2">
                 <label class="booking-field">
                     <span>Room Name</span>
@@ -107,34 +115,31 @@
         </div>
     </form>
 
-    <!-- 2. Photos -->
-    <section class="stay-card edit-form" style="margin-top: 20px;">
-        <div class="edit-section">
-            <h2>Room Photos ({{len .Room.Images}})</h2>
-
-            {{if .Room.Images}}
-            <div class="edit-photos-grid">
-                {{range .Room.Images}}
-                <div class="edit-photo-item">
-                    <img src="{{.URL}}" alt="{{$.Room.Name}}" loading="lazy" />
-                    <form method="POST" action="/host/rooms/{{$.Room.Slug}}/images/{{.ID}}/delete">
-                        <button type="submit" class="edit-photo-delete" aria-label="Delete photo">&times;</button>
-                    </form>
-                </div>
-                {{end}}
-            </div>
-            {{else}}
-            <p class="stay-note">No photos uploaded yet for this room.</p>
-            {{end}}
-
-            <form method="POST" action="/host/rooms/{{.Room.Slug}}/images" enctype="multipart/form-data" class="edit-upload-bar">
-                <input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required />
-                <button type="submit" class="btn-primary btn-sm stay-btn-primary">Upload Photos</button>
-            </form>
-        </div>
-    </section>
+    <section id="photos" class="panel">
+<h2>Room photos</h2><p>The first image is the cover. Changes apply only to this room.</p>
+<form id="upload" method="post" action="/host/rooms/{{.Room.Slug}}/images" enctype="multipart/form-data">
+<label>Gallery<input type="file" name="images" multiple accept="image/jpeg,image/png,image/webp"></label>
+<label>Camera on supported phones<input type="file" name="camera" capture="environment" accept="image/*"></label>
+<p>Up to eight images. Photos are resized on this device before upload.</p>
+<div id="preview" class="photos"></div>
+<p id="photo-message" role="status"></p>
+<button class="btn-primary" disabled>Upload selected photos</button></form>
+<div class="photos">
+{{range $i,$photo:=.Room.Images}}
+<article>
+<img src="{{.URL}}" loading="lazy" alt="{{$.Room.Name}} photo">
+<form method="post" action="/host/rooms/{{$.Room.Slug}}/gallery" class="photo-actions">
+<input name="photo" type="hidden" value="{{.URL}}">
+{{if $i}}<button name="action" value="main">Cover</button>
+<button name="action" value="up" aria-label="Move earlier">←</button>{{else}}<strong>Cover</strong>{{end}}
+<button name="action" value="down" aria-label="Move later">→</button>
+<button name="action" value="remove">Remove</button>
+</form></article>{{end}}
+</div>
+<form method="post" action="/host/rooms/{{.Room.Slug}}/gallery">
+<button name="action" value="restore" class="btn-outline">Restore original folder photos</button></form></section>
 </main>
 
 <script src="/static/js/app.js"></script>
-</body>
+<script src="/static/js/photos.js"></script><script src="/static/js/forms.js"></script></body>
 </html>

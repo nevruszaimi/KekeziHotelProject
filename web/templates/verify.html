@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Verify your email · Kekezi</title>
+<link rel="stylesheet" href="/static/css/styles.css">
+<link rel="stylesheet" href="/static/css/management.css">
+</head><body><main class="container desk" style="max-width:32rem;margin-top:6vh">
+<a href="/">Kekezi Hotel</a>
+<section class="panel"><span class="badge">Guest account</span>
+<h1>Verify your email</h1>
+<p id="notice" role="status">{{.Notice}}</p>
+{{if .Active}}
+<form method="post" action="/verify" id="verify">
+    <label for="code">Verification code</label>
+    <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+           pattern="[0-9]{6}" maxlength="6" minlength="6" required autofocus
+           style="font-size:1.5rem;letter-spacing:.3em;text-align:center;width:100%;box-sizing:border-box;margin:.5rem 0 1rem">
+    <button class="btn-primary" type="submit">Verify email</button>
+</form>
+<p>Codes expire after 15 minutes. Only the latest code works.</p>
+{{if .Hold}}<p>Your original 15-minute room hold stays the same when you resend. After verification the host has 24 hours to approve your request.</p>{{end}}
+<form method="post" action="/verify/resend">
+    <button type="submit" class="btn-outline" id="resend" data-wait="{{.Wait}}">Resend code</button>
+</form>
+<script>
+const resend = document.getElementById("resend");
+const until = Date.now() + Number(resend.dataset.wait) * 1000;
+function countdown() {
+    const seconds = Math.ceil((until - Date.now()) / 1000);
+    resend.disabled = seconds > 0;
+    resend.textContent = seconds > 0 ? "Resend code in " + seconds + "s" : "Resend code";
+    if (seconds > 0) setTimeout(countdown, 1000);
+}
+countdown();
+</script>
+{{end}}
+<p><a href="/login">Sign in</a></p>
+</section></main>
+</body></html>

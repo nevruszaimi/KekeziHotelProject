@@ -6,6 +6,11 @@
     <title>Host Dashboard — Hotel Kekezi</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/host.css" />
+    <meta name="theme-color" content="#3a2c22">
+    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    <link rel="manifest" href="/static/hotel.webmanifest">
+    <script defer src="/static/js/install.js"></script>
+<link rel="stylesheet" href="/static/css/management.css">
 </head>
 <body>
 <header class="site-header" id="site-header">
@@ -58,50 +63,19 @@
     </nav>
 </aside>
 
-<main class="container host-layout">
-    <section class="host-main">
-        <div class="hero-card host-hero">
-            <div>
-                <span class="badge">Host Operations</span>
-                <h1>Host Dashboard</h1>
-                <p class="lead">
-                    Signed in as <strong>{{.HostEmail}}</strong> — manage booked dates, availability blocks, and live guest arrivals.
-                </p>
-            </div>
-            <div class="host-controls-bar">
-                <button type="button" id="enable-sound-btn" class="btn-outline">
-                    Enable Arrival Sound
-                </button>
-                <span id="sound-status" class="sound-pill">Sound: Standby</span>
-            </div>
-        </div>
-
-        <div id="proximity-alert-banner" class="proximity-alert" hidden>
-            <div class="proximity-alert-content">
-                <span class="alert-dot"></span>
-                <div>
-                    <strong id="alert-guest-name">Guest Arriving Nearby</strong>
-                    <p id="alert-guest-details">Within proximity threshold of Hotel Kekezi.</p>
-                </div>
-            </div>
-            <button type="button" id="dismiss-alert-btn" class="btn-outline">Dismiss</button>
-        </div>
-
-        <div class="stats-grid">
-            <div class="panel stat-card">
-                <span class="stat-label">Direct Bookings</span>
-                <strong class="stat-value">{{len .Bookings}}</strong>
-            </div>
-            <div class="panel stat-card">
-                <span class="stat-label">Blocked Date Ranges</span>
-                <strong class="stat-value">{{len .Blocks}}</strong>
-            </div>
-            <div class="panel stat-card">
-                <span class="stat-label">Rooms Active</span>
-                <strong class="stat-value">{{len .Rooms}}</strong>
-            </div>
-        </div>
-
+<main class="container desk" id="desk" data-key="{{.PushKey}}">
+<nav class="desk-nav" aria-label="Hotel management">
+<a href="#today">Today</a><a href="#stays">Stays</a><a href="#calendar">Calendar</a><a href="#rooms">Rooms</a><a href="#settings">Settings</a>
+</nav>
+<small id="connection" role="status">Connecting to live updates…</small>
+<div role="status" id="notice"></div>
+<section data-panel="today">
+<header class="desk-title"><div><span class="badge" id="local-day">Gjirokastër</span><h1>{{.Hotel.Name}}</h1></div><a href="#calendar" class="btn-outline">View calendar</a></header>
+{{range .Calendars}}{{if .Problem}}<a class="warning" href="#calendars">{{.Listing}} · {{.Problem}}</a>{{end}}{{end}}
+<div id="delivery-warnings">
+{{if .MailFailed}}<p class="warning">{{.MailFailed}} reservation emails exhausted retries. Check SMTP delivery.</p>{{end}}
+{{if .Failed}}<p class="warning">{{.Failed}} device notifications exhausted retries. Check subscription and server settings.</p>{{end}}</div>
+<div id="numbers" class="metrics"></div>
         <div class="stats-grid">
             <button type="button" class="panel stat-card host-action-card" id="open-booked-dates-card" style="text-align:left;cursor:pointer;">
                 <span class="stat-label">Active &amp; Confirmed</span>
@@ -116,7 +90,13 @@
             </button>
         </div>
 
-        <div id="host-bookings-source" hidden>
+        <div class="split">
+<article class="panel"><h2>Today’s movements</h2><div id="movements"></div></article>
+<article class="panel"><h2>Upcoming arrivals</h2><div id="upcoming"></div></article>
+<article class="panel"><h2>Room status</h2><div id="room-state"></div></article>
+<article class="panel" id="activity"><h2>Recent activity</h2>{{range .Recent}}<a class="line" href="#stay-{{.BookingID}}">Request #{{.BookingID}} · {{.Status}} <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.CreatedAt.Format "02 Jan 15:04"}}</time></a>{{else}}No recorded changes yet.{{end}}</article>
+</div></section>
+<div id="host-bookings-source" hidden>
             {{range .Bookings}}
             <div
                     class="js-host-booking-item"
@@ -133,49 +113,49 @@
         {{end}}
         </div>
 
-        <div class="panel">
-            <div class="panel-top">
-                <h2>Booked Dates (Direct Stays)</h2>
-                <span class="chip">Confirmed</span>
-            </div>
-            {{if .Bookings}}
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead>
-                    <tr>
-                        <th>Room</th>
-                        <th>Guest</th>
-                        <th>Check-In</th>
-                        <th>Check-Out</th>
-                        <th>Guests</th>
-                        <th>Status</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    {{range .Bookings}}
-                    <tr>
-                        <td>{{.Room.Name}}</td>
-                        <td>{{.User.FullName}}</td>
-                        <td>{{.CheckIn.Format "2006-01-02"}}</td>
-                        <td>{{.CheckOut.Format "2006-01-02"}}</td>
-                        <td>{{.Guests}}</td>
-                        <td><span class="status-badge">{{.Status}}</span></td>
-                    </tr>
-                    {{end}}
-                    </tbody>
-                </table>
-            </div>
-            {{else}}
-            <p class="empty-note">No direct website bookings yet. Synced Booking.com dates and manual blocks appear below.</p>
-            {{end}}
-        </div>
-
+        <section data-panel="stays" hidden>
+<h1>Reservations</h1>
+<div class="filters">
+<label>Guest<input type="search" id="guest" placeholder="Name, phone or email"></label>
+<label>Room<select id="filter-room"><option value="">All rooms</option>{{range .Rooms}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+<label>Status<select id="status"><option value="">All statuses</option><option>pending</option><option>accepted</option><option>confirmed</option><option>declined</option><option>cancelled</option><option>verifying</option><option>expired</option></select></label>
+<label>Stay date<input type="date" id="day"></label>
+</div><p id="matches" role="status"></p>
+<div id="stay-list">
+{{range .Bookings}}
+<details class="stay-row" id="stay-{{.ID}}" data-id="{{.ID}}">
+<summary><span><small>#{{.ID}} · {{.Room.Name}}</small><strong>{{or .GuestName .User.FullName}}</strong></span><span>{{.CheckIn.Format "02 Jan 2006"}} – {{.CheckOut.Format "02 Jan 2006"}}</span><span class="pill {{.Status}}">{{.Status}}</span></summary>
+<div class="stay-body">
+<p>{{.Guests}} guests · {{or .GuestEmail .User.Email}} · {{or .GuestPhone .User.Phone}}</p>
+{{if .GuestNotes}}<p class="note">{{.GuestNotes}}</p>{{end}}
+{{with .ExpiresAt}}<p>Hold until <time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.}}</time></p>{{end}}
+<div class="commands">
+<a href="/ticket/{{.TicketToken}}" class="btn-outline">View Ticket</a>
+{{if eq .Status "pending"}}
+<form method="post" action="/host/bookings/{{.ID}}/accept"><button class="btn-primary">Accept</button></form>
+<form method="post" action="/host/bookings/{{.ID}}/decline"><button class="btn-outline">Decline</button></form>
+{{else if or (eq .Status "accepted") (eq .Status "confirmed")}}
+<form method="post" action="/host/bookings/{{.ID}}/cancel"><button class="btn-outline">Cancel reservation</button></form>{{end}}
+</div>
+<h3>Status history</h3>
+{{range index $.History .ID}}<p>{{.Status}} · <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.CreatedAt}}</time></p>{{else}}<p>Earlier history unavailable. Current status recorded {{.UpdatedAt.Format "02 Jan 2006"}}.</p>{{end}}
+</div></details>{{end}}</div></section>
+<section data-panel="calendar" hidden>
+<h1>Availability</h1>
+<div class="panel">
+<label>Room or unit<select id="unit">{{range .Rooms}}<option value="{{.ID}}" data-active="{{.IsActive}}">{{.RoomNumber}} · {{.Name}}</option>{{end}}</select></label>
+<div class="month"><button id="prev" aria-label="Previous month">‹</button><strong id="month"></strong><button id="next" aria-label="Next month">›</button></div>
+<div id="month-days"></div>
+<div class="legend"><span class="pending">Pending</span><span class="accepted">Accepted</span><span class="confirmed">Confirmed</span><span class="verifying">Verifying</span><span class="blocked">Blocked</span><span class="cancelled">Cancelled</span></div>
+<div id="inspection" aria-live="polite"></div>
+</div>
         <div class="panel">
             <div class="panel-top">
                 <h2>Blocked Dates (Booking.com &amp; Manual)</h2>
                 <span class="chip">Availability Sync</span>
             </div>
 
+            <p>Start and end are both blocked nights. Use the same date for a single night.</p>
             <form method="POST" action="/host/blocks" class="block-form">
                 <select name="room_id" required>
                     <option value="">Select Room</option>
@@ -188,6 +168,7 @@
                 <button type="submit" class="btn-primary">Block Dates</button>
             </form>
 
+            <div id="block-list">
             {{if .Blocks}}
             <div class="table-wrap">
                 <table class="data-table">
@@ -195,22 +176,22 @@
                     <tr>
                         <th>Room</th>
                         <th>Start Date</th>
-                        <th>End Date</th>
+                        <th>Last blocked night</th>
                         <th>Source</th>
                         <th>Action</th>
                     </tr>
                     </thead>
                     <tbody>
                     {{range .Blocks}}
-                    <tr>
+                    <tr class="range" data-room="{{.RoomID}}" data-source="{{.Source}}" data-start="{{.StartDate.Format "2006-01-02"}}" data-end="{{.EndDate.Format "2006-01-02"}}">
                         <td>{{.Room.Name}}</td>
                         <td>{{.StartDate.Format "2006-01-02"}}</td>
                         <td>{{.EndDate.Format "2006-01-02"}}</td>
                         <td><span class="source-tag">{{.Source}}</span></td>
                         <td>
-                            <form method="POST" action="/host/blocks/{{.ID}}/delete" class="inline-form">
+                            {{if eq .Source "manual_host"}}<form method="POST" action="/host/blocks/{{.ID}}/delete" class="inline-form">
                                 <button type="submit" class="btn-danger-sm">Remove</button>
-                            </form>
+                            </form>{{else}}Channel managed{{end}}
                         </td>
                     </tr>
                     {{end}}
@@ -219,32 +200,55 @@
             </div>
             {{else}}
             <p class="empty-note">No blocked date ranges recorded yet.</p>
-            {{end}}
+            {{end}}</div>
         </div>
     </section>
 
-    <aside class="side-panel">
-        <div class="direction-box">
-            <div class="direction-header">
-                <span class="dot"></span>
-                <h2>Live Guest Arrival Radar</h2>
-            </div>
-            <p class="direction-copy">
-                Tracks guests actively sharing their location toward the hotel and triggers a pop-up plus sound when they enter proximity range.
-            </p>
-
-            <div id="arrival-map" class="map-frame" data-mode="radar">
-                <div class="map-placeholder">
-                    <strong>Arrival Radar Map</strong>
-                    <span id="radar-status">Waiting for WebSocket connection...</span>
-                </div>
-            </div>
-
-            <div id="active-arrivals-list" class="arrivals-list">
-                <div class="empty-note">No guests currently sharing live location.</div>
-            </div>
-        </div>
-    </aside>
+    <section data-panel="rooms" hidden>
+<h1>Manage rooms</h1><div class="split">{{range .Rooms}}
+<a class="unit panel" href="/host/rooms/{{.Slug}}/edit">{{if .Images}}<img loading="lazy" src="{{(index .Images 0).URL}}" alt="">{{end}}
+<div><small>{{if .IsActive}}Active{{else}}Inactive{{end}} · {{.RoomNumber}}</small><h3>{{.Name}}</h3><p>€{{printf "%.2f" .NightlyRate}} · up to {{.Capacity}} guests</p>Details, rates &amp; photos →</div></a>{{end}}</div>
+</section>
+<section data-panel="settings" hidden>
+<h1>Hotel settings</h1><div class="split">
+<form class="panel" method="post" action="/host/settings">{{with .Hotel}}
+<h2>Public information</h2>
+<label>Hotel name<input name="name" maxlength="100" required value="{{.Name}}"></label>
+<label>Introduction<textarea name="intro" rows="5" required>{{.Intro}}</textarea></label>
+<label>Phone<input name="phone" type="tel" value="{{.Phone}}"></label>
+<label>Public email<input name="email" type="email" value="{{.Email}}"></label>
+<label>Address<input name="address" required value="{{.Address}}"></label>
+<label>Latitude<input name="latitude" type="number" step="any" min="-90" max="90" required value="{{.Latitude}}"></label>
+<label>Longitude<input name="longitude" type="number" step="any" min="-180" max="180" required value="{{.Longitude}}"></label>
+<label>Check-in<input name="check_in" required value="{{.CheckIn}}"></label>
+<label>Checkout<input name="check_out" required value="{{.CheckOut}}"></label>
+<label>Booking and cancellation policies<textarea name="policies" required rows="5">{{.Policies}}</textarea></label>
+<button class="btn-primary">Save information</button>{{end}}</form>
+<div><section class="panel"><h2>This device</h2>
+<p>Signed in as {{.HostEmail}}</p><p>On iPhone or iPad, use Share → Add to Home Screen, then open the app to enable alerts.</p>
+<button id="install" class="btn-outline" hidden>Install Kekezi</button>
+<button id="subscribe" class="btn-primary" disabled>Enable notifications</button><p id="device-status" role="status"></p></section>
+<aside id="calendars">
+ <div class="direction-box">
+ <h2>Booking.com calendars</h2>
+ {{range .Calendars}}
+ <article class="panel">
+ <h3>{{.Listing}} &middot; Room {{.RoomID}}</h3>
+ <p>Private export {{if .Export}}enabled{{else}}off{{end}}</p>
+ {{if .Import}}
+ <p>Last successful import since restart<br>{{if .LastSuccess}}{{.LastSuccess}}{{else}}None{{end}}</p>
+ {{if .Problem}}<p role="alert">{{.Problem}}</p>{{end}}
+ <form method="post" action="/host/sync/{{.RoomID}}"><button class="btn-outline">Sync now</button></form>
+ {{if .Review}}<ul>{{range .Missing}}<li>{{.}}</li>{{end}}</ul>
+ <form method="post" action="/host/sync/{{.RoomID}}">
+ <label><input type="checkbox" required name="review" value="{{.Review}}"> I verified these missing stays were removed on Booking.com.</label>
+ <button class="btn-primary">Recheck and release listed dates</button></form>{{end}}
+ {{else}}<p>Import off</p>{{end}}
+ </article>
+ {{else}}<p>Off until a listing is configured.</p>{{end}}
+ <p>Imports run every 15 minutes. Availability can change between updates.</p>
+ </div>
+ </aside></div></div></section>
 </main>
 
 <div class="booking-modal-backdrop" id="host-popup-backdrop" hidden></div>
@@ -298,6 +302,8 @@
 </footer>
 
 <script src="/static/js/app.js"></script>
-<script src="/static/js/host.js"></script>
+
+<script src="/static/js/forms.js"></script>
+<script src="/static/js/management.js"></script>
 </body>
 </html>

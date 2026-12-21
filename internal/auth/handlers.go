@@ -49,6 +49,10 @@ func (h *Handlers) HandleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	next := safeNextPath(r.FormValue("next"), "")
 
+	if !Allow(r, "login", 20) {
+		http.Error(w, "Try again later", 429)
+		return
+	}
 	user, err := h.manager.Authenticate(email, password)
 	if err != nil {
 		h.renderLogin(w, PageData{
@@ -58,13 +62,16 @@ func (h *Handlers) HandleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.manager.SetSessionCookie(w, user)
-
-	if user.Role == models.RoleHost {
-		http.Redirect(w, r, "/host", http.StatusSeeOther)
+	if user.Role == models.RoleCustomer && user.VerifiedAt == nil {
+		h.manager.SetVerificationContext(w, user.ID)
+		http.Redirect(w, r, "/verify", 303)
 		return
 	}
-
+	h.manager.SetSessionCookie(w, user)
+	if user.Role == models.RoleHost {
+		http.Redirect(w, r, "/host", 303)
+		return
+	}
 	http.Redirect(w, r, safeNextPath(next, "/rooms"), http.StatusSeeOther)
 }
 
@@ -75,22 +82,26 @@ func (h *Handlers) HandleRegisterSubmit(w http.ResponseWriter, r *http.Request) 
 	}
 
 	fullName := r.FormValue("full_name")
+	if fullName == "" {
+		fullName = strings.TrimSpace(r.FormValue("first_name") + " " + r.FormValue("last_name"))
+	}
 	email := r.FormValue("email")
 	phone := r.FormValue("phone")
 	password := r.FormValue("password")
 	next := safeNextPath(r.FormValue("next"), "")
 
-	user, err := h.manager.RegisterCustomer(fullName, email, phone, password)
-	if err != nil {
-		h.renderLogin(w, PageData{
-			Error: err.Error(),
-			Next:  next,
-		}, http.StatusBadRequest)
+	dest, err := h.manager.RegisterAndVerify(w, r, Signup{Name: fullName, Email: email, Phone: phone, Password: password, Confirmation: r.PostFormValue("confirm_password")}, nil)
+	if err == ErrRegistered {
+		dest = "/verify?sent=1"
+	} else if err != nil {
+		status, msg := 500, "Account registration unavailable."
+		if problem, ok := err.(*SignupError); ok {
+			status, msg = problem.Status, problem.Message
+		}
+		h.renderLogin(w, PageData{Error: msg, Next: next}, status)
 		return
 	}
-
-	h.manager.SetSessionCookie(w, user)
-	http.Redirect(w, r, safeNextPath(next, "/rooms"), http.StatusSeeOther)
+	http.Redirect(w, r, dest, 303)
 }
 
 func (h *Handlers) HandleLogout(w http.ResponseWriter, r *http.Request) {

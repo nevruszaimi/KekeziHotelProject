@@ -11,43 +11,33 @@ import (
 )
 
 func SeedRooms(db *gorm.DB) error {
+	return db.Transaction(seedMissingRooms)
+}
+
+func seedMissingRooms(db *gorm.DB) error {
 	rooms := catalog.DefaultRooms()
 
 	for i := range rooms {
-		var existing models.Room
-		if err := db.Where("slug = ?", rooms[i].Slug).First(&existing).Error; err == nil {
+		room := rooms[i]
+		var n int64
+		if err := db.Model(&models.Room{}).Where("slug = ?", room.Slug).Count(&n).Error; err != nil {
+			return err
+		}
+		if n != 0 {
 			continue
 		}
-
-		room := rooms[i]
 		room.Amenities = nil
 		room.Images = nil
 		room.OccupancyRates = nil
 
-		err := db.Clauses(clause.OnConflict{
-			Columns: []clause.Column{{Name: "slug"}},
-			DoUpdates: clause.AssignmentColumns([]string{
-				"name",
-				"room_number",
-				"description",
-				"capacity",
-				"nightly_rate",
-				"is_active",
-			}),
-		}).Create(&room).Error
-		if err != nil {
-			return fmt.Errorf("seed room %s: %w", room.Slug, err)
+		result := db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "slug"}}, DoNothing: true}).Create(&room)
+		if result.Error != nil {
+			return fmt.Errorf("seed room %s: %w", room.Slug, result.Error)
 		}
-
-		var persisted models.Room
-		if err := db.Where("slug = ?", room.Slug).First(&persisted).Error; err != nil {
-			return fmt.Errorf("load seeded room %s: %w", room.Slug, err)
+		if result.RowsAffected == 0 {
+			continue
 		}
-
-		if err := db.Where("room_id = ?", persisted.ID).Delete(&models.RoomAmenity{}).Error; err != nil {
-			return fmt.Errorf("clear amenities for %s: %w", room.Slug, err)
-		}
-
+		persisted := room
 		if len(rooms[i].Amenities) > 0 {
 			amenities := make([]models.RoomAmenity, len(rooms[i].Amenities))
 			for idx, a := range rooms[i].Amenities {
@@ -59,10 +49,6 @@ func SeedRooms(db *gorm.DB) error {
 			if err := db.Create(&amenities).Error; err != nil {
 				return fmt.Errorf("seed amenities for %s: %w", room.Slug, err)
 			}
-		}
-
-		if err := db.Where("room_id = ?", persisted.ID).Delete(&models.RoomOccupancyRate{}).Error; err != nil {
-			return fmt.Errorf("clear occupancy rates for %s: %w", room.Slug, err)
 		}
 
 		if len(rooms[i].OccupancyRates) > 0 {

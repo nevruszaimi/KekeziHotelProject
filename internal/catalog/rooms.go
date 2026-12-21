@@ -12,7 +12,7 @@ func DefaultRooms() []models.Room {
 			Capacity:    2,
 			NightlyRate: 60.00,
 			OccupancyRates: []models.RoomOccupancyRate{
-				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 1, NightlyRate: 60.00},
 				{Guests: 2, NightlyRate: 60.00},
 			},
 			IsActive: true,
@@ -49,9 +49,9 @@ func DefaultRooms() []models.Room {
 			Capacity:    3,
 			NightlyRate: 60.00,
 			OccupancyRates: []models.RoomOccupancyRate{
-				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 1, NightlyRate: 60.00},
 				{Guests: 2, NightlyRate: 60.00},
-				{Guests: 3, NightlyRate: 75.00},
+				{Guests: 3, NightlyRate: 70.00},
 			},
 			IsActive: true,
 			Amenities: []models.RoomAmenity{
@@ -89,9 +89,9 @@ func DefaultRooms() []models.Room {
 			Capacity:    3,
 			NightlyRate: 60.00,
 			OccupancyRates: []models.RoomOccupancyRate{
-				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 1, NightlyRate: 60.00},
 				{Guests: 2, NightlyRate: 60.00},
-				{Guests: 3, NightlyRate: 75.00},
+				{Guests: 3, NightlyRate: 70.00},
 			},
 			IsActive: true,
 			Amenities: []models.RoomAmenity{
@@ -129,9 +129,9 @@ func DefaultRooms() []models.Room {
 			Capacity:    3,
 			NightlyRate: 60.00,
 			OccupancyRates: []models.RoomOccupancyRate{
-				{Guests: 1, NightlyRate: 50.00},
+				{Guests: 1, NightlyRate: 60.00},
 				{Guests: 2, NightlyRate: 60.00},
-				{Guests: 3, NightlyRate: 75.00},
+				{Guests: 3, NightlyRate: 70.00},
 			},
 			IsActive: true,
 			Amenities: []models.RoomAmenity{
@@ -169,7 +169,7 @@ func DefaultRooms() []models.Room {
 			Capacity:    2,
 			NightlyRate: 55.00,
 			OccupancyRates: []models.RoomOccupancyRate{
-				{Guests: 1, NightlyRate: 45.00},
+				{Guests: 1, NightlyRate: 55.00},
 				{Guests: 2, NightlyRate: 55.00},
 			},
 			IsActive: true,
@@ -206,11 +206,11 @@ func DefaultRooms() []models.Room {
 			Capacity:    5,
 			NightlyRate: 75.00,
 			OccupancyRates: []models.RoomOccupancyRate{
-				{Guests: 1, NightlyRate: 60.00},
-				{Guests: 2, NightlyRate: 65.00},
+				{Guests: 1, NightlyRate: 75.00},
+				{Guests: 2, NightlyRate: 75.00},
 				{Guests: 3, NightlyRate: 75.00},
-				{Guests: 4, NightlyRate: 90.00},
-				{Guests: 5, NightlyRate: 105.00},
+				{Guests: 4, NightlyRate: 105.00},
+				{Guests: 5, NightlyRate: 125.00},
 			},
 			IsActive: true,
 			Amenities: []models.RoomAmenity{

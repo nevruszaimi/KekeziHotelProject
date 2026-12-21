@@ -1,1 +1,33 @@
-h
+name: Verify hotel build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - run: go build -mod=readonly ./...
+      - run: go vet -tags "integration,expected" ./...
+      - run: go test -mod=readonly ./...
+      - run: docker pull postgres:16
+      - run: go test -race -mod=readonly -tags "integration,expected" -count=1 ./...
+      - run: go run -mod=readonly ./cmd/preview
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node smoke.mjs
+      - run: CGO_ENABLED=0 go build -trimpath -mod=readonly -o kekezi ./cmd/server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kekezi-linux-amd64
+          path: |
+            kekezi
+            web/
+            README.md
+            internal/database/room_rates.sql
+      - run: for script in web/static/js/*.js web/static/sw.js; do node --check "$script" || exit 1; done

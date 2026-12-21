@@ -1,3 +1,8 @@
+#travel label { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
+#travel input { width: 1rem; height: 1rem; accent-color: var(--brand-walnut); }
+#travel p, .hotel-content .hero-card p, .place-card p { margin-block: .85rem; line-height: 1.65; }
+#travel-tips p { border-left: 3px solid var(--accent-brass); padding-left: .8rem; }
+#travel-status { font-size: .9rem; }
 .place-card {
     position: relative;
     border-left: 3px solid var(--accent-brass);

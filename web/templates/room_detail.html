@@ -3,17 +3,26 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{.Room.Name}} — Hotel SS KEKEZI</title>
+    <title>{{.Room.Name}} — {{.Hotel.Name}}</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/rooms.css" />
+    <meta name="theme-color" content="#3a2c22">
+    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    {{if not .Preview}}<link rel="manifest" href="/static/hotel.webmanifest">
+    <script defer src="/static/js/install.js"></script>{{end}}
+<link rel="stylesheet" href="/static/css/experience.css">
+    <link rel="stylesheet" href="/static/css/public.css">
+    <script defer src="/static/js/public.js"></script>
 </head>
-<body>
+<body class="guest room_detail">
 <header class="site-header" id="site-header">
     <div class="container header-inner">
-        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
         </a>
-        <button type="button" class="menu-toggle" id="nav-drawer-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-drawer">
+        <button
+                type="button"
+                class="menu-toggle" id="nav-drawer-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-drawer">
             <span></span><span></span><span></span>
         </button>
     </div>
@@ -22,8 +31,8 @@
 <div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
 <aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
     <div class="nav-drawer-head">
-        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
         </a>
         <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
     </div>
@@ -41,7 +50,7 @@
             <button type="submit">Logout</button>
         </form>
         {{else}}
-        <a href="/login">Login</a>
+        {{if not .Preview}}<a href="/login">Login</a>{{end}}
         {{end}}
     </nav>
 </aside>
@@ -68,6 +77,7 @@
 {{$area = "48 m²"}}
 {{end}}
 
+{{if .Room.Beds}}{{$beds = .Room.Beds}}{{end}}{{if .Room.Area}}{{$area = .Room.Area}}{{end}}
 <main class="container main-layout">
     <section class="hotel-content">
         <article class="panel room-detail-info">
@@ -77,7 +87,7 @@
                     <h1>{{.Room.Name}}</h1>
                 </div>
                 <div class="room-rate-group">
-                    <span class="room-rate-note">Breakfast included</span>
+                    <span class="room-rate-note">Choose dates and guests for pricing</span>
                 </div>
             </div>
 
@@ -112,6 +122,7 @@
                 <a href="/rooms" class="btn-outline">All Rooms</a>
                 {{if .IsHost}}
                 <a href="/host/rooms/{{.Room.Slug}}/edit" class="btn-primary">Edit Room</a>
+                {{else if $.Preview}}<span class="badge">Preview · Reservations offline</span>
                 {{else}}
                 <button
                         type="button"
@@ -146,7 +157,7 @@
                             data-src="{{$img.URL}}"
                             aria-label="Open photo {{$idx}} in viewer"
                     >
-                        <img src="{{$img.URL}}" alt="{{$.Room.Name}}" loading="lazy" />
+                        <img src="{{$img.URL}}" alt="{{$.Room.Name}}" {{if $idx}}loading="lazy"{{else}}fetchpriority="high"{{end}} />
                     </button>
                     {{end}}
                 </div>
@@ -177,8 +188,7 @@
                 <h2>Direct Stay Info</h2>
             </div>
             <p class="direction-copy">
-                Check-in is open from 12:30 to 21:30, check-out is at 10:30, and breakfast is included every morning of your stay. Open the main map anytime to see the hotel pin or launch directions.
-            </p>
+                Check-in {{.Hotel.CheckIn}} · Check-out {{.Hotel.CheckOut}}</p><p class="policy">{{.Hotel.Policies}}</p>
             <a href="/#directions" class="btn-primary">Go to Hotel Map &amp; Directions</a>
         </div>
     </aside>
@@ -240,7 +250,7 @@
     <div class="amenities-modal-sections" id="amenities-modal-sections"></div>
 </div>
 
-{{if not .IsHost}}
+{{if and (not .IsHost) (not .Preview)}}
 <div class="booking-modal-backdrop" id="booking-modal-backdrop" hidden></div>
 
 <div
@@ -289,7 +299,7 @@
             </div>
         </div>
 
-        <div class="booking-summary-bar">
+        <div class="booking-summary-bar" aria-live="polite">
             <div>
                 <small>Check-in</small>
                 <strong id="summary-checkin">&mdash;</strong>
@@ -299,8 +309,12 @@
                 <strong id="summary-checkout">&mdash;</strong>
             </div>
             <div>
-                <small>Nights &amp; Est. Total</small>
-                <strong id="summary-total">Select guests first</strong>
+                <small>Per night</small>
+                <strong id="summary-nightly">—</strong>
+            </div>
+            <div>
+                <small>Stay total</small>
+                <strong id="summary-total">Choose dates and guests</strong>
             </div>
         </div>
 
@@ -337,11 +351,12 @@
             <textarea id="booking-notes" name="notes" rows="2" placeholder="Estimated arrival time or special requests"></textarea>
         </label>
 
+        <output id="review-price"></output>
         <div class="booking-feedback" id="booking-feedback" role="alert" hidden></div>
 
         <div class="booking-modal-actions">
             <button type="button" class="btn-outline" id="booking-cancel-btn">Cancel</button>
-            <button type="submit" class="btn-primary" id="booking-submit-btn">Submit Reservation</button>
+            <button type="submit" class="btn-primary" id="booking-submit-btn" disabled>Submit Reservation</button>
         </div>
     </form>
 </div>
@@ -436,7 +451,7 @@
                 const isCurrent = i === activeIdx;
                 t.classList.toggle("is-active", isCurrent);
                 if (isCurrent && lightbox && !lightbox.hidden) {
-                    t.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+                    t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", inline: "nearest", block: "nearest" });
                 }
             });
         }
@@ -449,7 +464,7 @@
             if (shouldScroll) {
                 viewport.scrollTo({
                     left: targetIdx * viewport.clientWidth,
-                    behavior: "smooth",
+                    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
                 });
             }
 

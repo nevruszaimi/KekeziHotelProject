@@ -172,6 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             dots.forEach((dot, i) => {
                 dot.classList.toggle("active", i === currentIndex);
+                dot.setAttribute("aria-pressed", String(i === currentIndex));
             });
 
             prevClearTimer = setTimeout(() => {
@@ -187,7 +188,8 @@ document.addEventListener("DOMContentLoaded", () => {
             nextBtn.addEventListener("click", () => goToSlide(currentIndex + 1));
         }
 
-        dots.forEach((dot) => {
+        dots.forEach((dot, i) => {
+            dot.setAttribute("aria-pressed", String(i === currentIndex));
             dot.addEventListener("click", () => {
                 const target = Number(dot.dataset.target || 0);
                 goToSlide(target);
@@ -229,81 +231,106 @@ document.addEventListener("DOMContentLoaded", () => {
     const directionPanel = document.getElementById("direction-panel");
     const hotelMapEl = document.getElementById("hotel-map");
     const stepsListEl = document.getElementById("direction-steps-list");
-    const externalMapsLink = document.getElementById("external-maps-link");
+    const mapStatus = document.getElementById("map-status");
 
-    if (hotelMapEl && typeof L !== "undefined") {
+    if (hotelMapEl) {
+        // The original Maps URL is the single source of the ordered approach points.
+        // Maps URLs specify stops, not a road trace. Never interpolate between them.
+        const directions = new URL(document.getElementById("external-maps-link").href);
+        const stops = directions.searchParams.get("waypoints").split("|");
+        const first = new URL(directions);
+        first.searchParams.set("destination", stops[3]);
+        first.searchParams.set("waypoints", stops.slice(0, 3).join("|"));
+        const last = new URL(directions);
+        last.searchParams.set("origin", stops[3]);
+        last.searchParams.set("waypoints", stops.slice(4).join("|"));
+        document.getElementById("approach-first").href = first.href;
+        document.getElementById("approach-last").href = last.href;
+        document.getElementById("mobile-approach").hidden = false;
+
         const mapConfig = {
             hotel: {
-                name: "Hotel SS KEKEZI",
-                subtitle: "Rruga e Zejtarëve · Check-in 12:30 – 21:30",
-                coords: [40.074306, 20.138139],
+                coords: [Number(hotelMapEl.dataset.lat), Number(hotelMapEl.dataset.lon)],
                 zoom: 15,
             },
-            customWaypoints: [
-                [40.089115, 20.139212],
-                [40.081724, 20.131314],
-                [40.077735, 20.130749],
-                [40.075201, 20.135173],
-                [40.074385, 20.136463],
-                [40.074061, 20.137967],
-                [40.074306, 20.138139],
-            ],
             checkpoints: [
                 {
                     step: 1,
                     title: "SH4 → Rruga Gjolek Haska",
                     detail: "Exit SH4 at the north end of town onto Rruga Gjolek Haska.",
-                    coords: [40.089115, 20.139212],
+                    coords: stops[0].split(",").map(Number),
                 },
                 {
                     step: 2,
                     title: "Upper Western Loop",
                     detail: "Follow the upper road along the west side, skipping the Old Bazaar.",
-                    coords: [40.081724, 20.131314],
+                    coords: stops[1].split(",").map(Number),
                 },
                 {
                     step: 3,
                     title: "Rruga Bilal Golemi",
                     detail: "Continue south along Rruga Bilal Golemi toward Hysen Hoxha.",
-                    coords: [40.077735, 20.130749],
+                    coords: stops[2].split(",").map(Number),
                 },
                 {
                     step: 4,
                     title: "Hysen Hoxha Street",
-                    detail: "Follow Hysen Hoxha Street past Skënduli House.",
-                    coords: [40.075201, 20.135173],
+                    detail: "Follow Hysen Hoxha Street toward the eastbound turn.",
+                    coords: stops[3].split(",").map(Number),
                 },
                 {
                     step: 5,
                     title: "Final Approach Turn",
                     detail: "Stay on the drivable street heading east toward the hotel.",
-                    coords: [40.074385, 20.136463],
+                    coords: stops[4].split(",").map(Number),
                 },
                 {
                     step: 6,
                     title: "Rruga e Zejtarëve Entrance",
-                    detail: "Turn onto the final stretch approaching Hotel SS KEKEZI.",
-                    coords: [40.074061, 20.137967],
+                    detail: "Turn onto the final stretch approaching the hotel.",
+                    coords: stops[5].split(",").map(Number),
                 },
                 {
                     step: 7,
-                    title: "Hotel SS KEKEZI",
+                    title: "Hotel entrance",
                     detail: "Arrive at Rruga e Zejtarëve for check-in and parking.",
-                    coords: [40.074306, 20.138139],
+                    coords: [Number(hotelMapEl.dataset.lat), Number(hotelMapEl.dataset.lon)],
                 },
             ],
         };
 
-        const leafletMap = L.map("hotel-map", {
-            scrollWheelZoom: false,
+        const leafletMap = window.L?.map(hotelMapEl, {
+            scrollWheelZoom: false, maxZoom: 19
         }).setView(mapConfig.hotel.coords, mapConfig.hotel.zoom);
 
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-            maxZoom: 19,
-        }).addTo(leafletMap);
+        function unavailable() {
+            mapStatus.hidden = false;
+        }
+        async function loadStreets() {
+            if (!leafletMap || !window.maplibregl || !L.maplibreGL) return unavailable();
+            try {
+                const response = await fetch("https://tiles.openfreemap.org/styles/bright");
+                if (!response.ok) return unavailable();
+                const style = await response.json();
+                // Keep roads, place names and directional arrows, omit business POIs.
+                style.layers = style.layers.filter(layer => layer["source-layer"] !== "poi");
+                const base = L.maplibreGL({
+                    style,
+                    attributionControl: {customAttribution:
+                        '<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
+                }).addTo(leafletMap);
+                const gl = base.getMaplibreMap();
+                gl.on("error", unavailable);
+                gl.on("idle", () => {
+                    if (gl.queryRenderedFeatures().length) mapStatus.hidden = true;
+                });
+            } catch {
+                unavailable();
+            }
+        }
+        loadStreets();
 
-        const hotelPin = L.divIcon({
+        const hotelPin = window.L?.divIcon({
             className: "kekezi-hotel-pin",
             html: `<div class="pin-badge">H</div>`,
             iconSize: [34, 34],
@@ -311,135 +338,23 @@ document.addEventListener("DOMContentLoaded", () => {
             popupAnchor: [0, -17],
         });
 
-        const hotelMarker = L.marker(mapConfig.hotel.coords, { icon: hotelPin })
+        const hotelMarker = window.L?.marker(mapConfig.hotel.coords, { icon: hotelPin, zIndexOffset: 1000, title: hotelMapEl.dataset.label })
             .addTo(leafletMap)
             .bindPopup(
-                `<strong>${mapConfig.hotel.name}</strong><br><span>${mapConfig.hotel.subtitle}</span>`
+                Object.assign(document.createElement("strong"), {textContent:hotelMapEl.dataset.label}), {maxWidth:160}
             )
             .openPopup();
 
-        let routeHalo = null;
-        let routeLine = null;
-        let cachedRoadLatLngs = null;
         const stepMarkers = [];
         let isRouteVisible = false;
 
-        function buildGoogleMapsUrl(userCoords = null) {
-            const [hLat, hLng] = mapConfig.hotel.coords;
-            const viaPoints = mapConfig.customWaypoints
-                .slice(0, -1)
-                .map(([wLat, wLng]) => `${wLat},${wLng}`)
-                .join("|");
-            const originParam = userCoords
-                ? `&origin=${encodeURIComponent(`${userCoords[0]},${userCoords[1]}`)}`
-                : "";
-            return `https://www.google.com/maps/dir/?api=1${originParam}&destination=${hLat},${hLng}&waypoints=${encodeURIComponent(viaPoints)}&travelmode=driving`;
-        }
-
-        function openExternalGoogleMaps(url) {
-            const opened = window.open(url, "_blank", "noopener,noreferrer");
-            if (!opened) {
-                window.location.href = url;
-            }
-        }
-
-        if (externalMapsLink) {
-            externalMapsLink.href = buildGoogleMapsUrl();
-            externalMapsLink.addEventListener("click", (event) => {
-                if (!navigator.geolocation) return;
-                event.preventDefault();
-                let handled = false;
-                const fallbackTimer = setTimeout(() => {
-                    if (handled) return;
-                    handled = true;
-                    openExternalGoogleMaps(buildGoogleMapsUrl());
-                }, 2500);
-
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        if (handled) return;
-                        handled = true;
-                        clearTimeout(fallbackTimer);
-                        openExternalGoogleMaps(
-                            buildGoogleMapsUrl([pos.coords.latitude, pos.coords.longitude])
-                        );
-                    },
-                    () => {
-                        if (handled) return;
-                        handled = true;
-                        clearTimeout(fallbackTimer);
-                        openExternalGoogleMaps(buildGoogleMapsUrl());
-                    },
-                    { enableHighAccuracy: true, timeout: 2200, maximumAge: 15000 }
-                );
+        function showCheckpoints() {
+            renderStepList();
+            if (!leafletMap) return;
+            leafletMap.closePopup();
+            leafletMap.fitBounds(mapConfig.checkpoints.map(cp => cp.coords), {
+                paddingTopLeft: [26, 24], paddingBottomRight: [26, 52]
             });
-        }
-
-        function buildSmoothRouteLatLngs(points) {
-            if (!Array.isArray(points) || points.length < 2) return points || [];
-            if (typeof L !== "undefined" && typeof L.curve === "function") {
-                return points;
-            }
-            const smoothed = [];
-            for (let i = 0; i < points.length - 1; i++) {
-                const p0 = points[Math.max(0, i - 1)];
-                const p1 = points[i];
-                const p2 = points[i + 1];
-                const p3 = points[Math.min(points.length - 1, i + 2)];
-                const steps = 18;
-                for (let s = 0; s <= steps; s++) {
-                    const t = s / steps;
-                    const t2 = t * t;
-                    const t3 = t2 * t;
-                    const lat =
-                        0.5 *
-                        (2 * p1[0] +
-                            (-p0[0] + p2[0]) * t +
-                            (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
-                            (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
-                    const lng =
-                        0.5 *
-                        (2 * p1[1] +
-                            (-p0[1] + p2[1]) * t +
-                            (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
-                            (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
-                    smoothed.push([lat, lng]);
-                }
-            }
-            return smoothed;
-        }
-
-        async function drawCustomRoute() {
-            const latLngs = buildSmoothRouteLatLngs(mapConfig.customWaypoints);
-            if (!isRouteVisible) return;
-
-            if (!routeHalo) {
-                routeHalo = L.polyline(latLngs, {
-                    color: "#FCFBF8",
-                    weight: 7,
-                    opacity: 0.92,
-                    smoothFactor: 1.2,
-                    lineCap: "round",
-                    lineJoin: "round",
-                }).addTo(leafletMap);
-            }
-            if (!routeLine) {
-                routeLine = L.polyline(latLngs, {
-                    color: "#3A2C22",
-                    weight: 4,
-                    opacity: 0.95,
-                    smoothFactor: 1.2,
-                    dashArray: "8, 7",
-                    lineCap: "round",
-                    lineJoin: "round",
-                }).addTo(leafletMap);
-            }
-            if (stepsListEl && !stepsListEl.children.length) {
-                renderStepList();
-            }
-            if (routeLine && routeLine.getBounds().isValid()) {
-                leafletMap.fitBounds(routeLine.getBounds(), { padding: [26, 26] });
-            }
         }
 
         function renderStepList() {
@@ -450,7 +365,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const isDestination = index === mapConfig.checkpoints.length - 1;
                 let marker = hotelMarker;
 
-                if (!isDestination) {
+                if (leafletMap && !isDestination) {
                     const stepPin = L.divIcon({
                         className: "kekezi-step-pin",
                         html: `<span>${cp.step}</span>`,
@@ -475,6 +390,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         </span>
                     </button>
                 `;
+                li.querySelector("button").disabled = !leafletMap;
                 li.querySelector("button").addEventListener("click", () => {
                     leafletMap.flyTo(cp.coords, 17, { duration: 0.65 });
                     marker.openPopup();
@@ -483,25 +399,21 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
 
-        async function showRoute() {
+        function showRoute() {
             hotelMapEl.classList.add("is-route-active");
             hotelMapEl.dataset.mode = "route";
             if (directionPanel) directionPanel.hidden = false;
             if (directionsBtn) directionsBtn.textContent = "Hide Approach Route";
             isRouteVisible = true;
-            leafletMap.invalidateSize();
-            await drawCustomRoute();
+            leafletMap?.invalidateSize();
+            showCheckpoints();
+            // Expanding the sticky directions card may shift it above the viewport.
+            if (hotelMapEl.getBoundingClientRect().top < 75) {
+                hotelMapEl.scrollIntoView({block:"center", behavior:"instant"});
+            }
         }
 
         function hideRoute() {
-            if (routeHalo) {
-                leafletMap.removeLayer(routeHalo);
-                routeHalo = null;
-            }
-            if (routeLine) {
-                leafletMap.removeLayer(routeLine);
-                routeLine = null;
-            }
             while (stepMarkers.length) {
                 const m = stepMarkers.pop();
                 leafletMap.removeLayer(m);
@@ -511,14 +423,16 @@ document.addEventListener("DOMContentLoaded", () => {
             hotelMapEl.classList.remove("is-route-active");
             hotelMapEl.dataset.mode = "pin";
             if (directionPanel) directionPanel.hidden = true;
-            if (directionsBtn) directionsBtn.textContent = "Get Direction to the Hotel";
+            if (directionsBtn) directionsBtn.textContent = "Show Approach Route";
 
             isRouteVisible = false;
-            leafletMap.invalidateSize();
-            leafletMap.setView(mapConfig.hotel.coords, mapConfig.hotel.zoom);
+            leafletMap?.invalidateSize();
+            leafletMap?.setView(mapConfig.hotel.coords, mapConfig.hotel.zoom);
+            hotelMarker?.openPopup();
         }
 
         directionsBtn?.addEventListener("click", () => {
+            directionsBtn.setAttribute("aria-expanded", String(!isRouteVisible));
             if (isRouteVisible) {
                 hideRoute();
             } else {
@@ -580,7 +494,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
 
                 setTimeout(() => {
-                    target.scrollIntoView({ behavior: "smooth", block: "start" });
+                    target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
                     syncScrollShowcase();
                 }, 120);
             }
@@ -592,7 +506,7 @@ document.addEventListener("DOMContentLoaded", () => {
         logoBtn.addEventListener("click", (event) => {
             if (showcase) {
                 event.preventDefault();
-                window.scrollTo({ top: 0, behavior: "smooth" });
+                window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
             }
         });
     }
@@ -603,7 +517,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const pendingCard = document.getElementById("open-pending-bookings-card");
         if (!bookedCard || !pendingCard) return;
 
-        const bookings = Array.from(document.querySelectorAll("#host-bookings-source .js-host-booking-item")).map((el) => ({
+        const readBookings = () => Array.from(document.querySelectorAll("#host-bookings-source .js-host-booking-item")).map((el) => ({
             id: Number(el.dataset.id),
             room_id: Number(el.dataset.roomId),
             room_name: el.dataset.roomName || "",
@@ -635,20 +549,24 @@ document.addEventListener("DOMContentLoaded", () => {
         const finalForm = document.getElementById("host-cancel-final-form");
 
         const bookedStatuses = new Set(["booked", "accepted", "confirmed"]);
-        const bookedBookings = bookings.filter((b) => bookedStatuses.has(String(b.status || "").toLowerCase()));
-        const pendingBookings = bookings.filter((b) => String(b.status || "").toLowerCase() === "pending");
-
-        const bookedCountEl = document.getElementById("booked-dates-count-label");
-        const pendingCountEl = document.getElementById("pending-bookings-count-label");
-        if (bookedCountEl) {
-            bookedCountEl.textContent = `${bookedBookings.length} active booking(s) — click to inspect or cancel.`;
+        let bookedBookings, pendingBookings;
+        function updateBookings() {
+            const bookings = readBookings();
+            bookedBookings = bookings.filter(b => bookedStatuses.has(b.status.toLowerCase()));
+            pendingBookings = bookings.filter(b => b.status.toLowerCase() === "pending");
+            document.getElementById("booked-dates-count-label").textContent =
+                `${bookedBookings.length} active booking(s) — click to inspect or cancel.`;
+            document.getElementById("pending-bookings-count-label").textContent =
+                `${pendingBookings.length} request(s) — click to accept or decline.`;
         }
-        if (pendingCountEl) {
-            pendingCountEl.textContent = `${pendingBookings.length} request(s) — click to accept or decline.`;
-        }
-
         let selectedBookingForCancel = null;
         let lastListMode = "booked";
+        updateBookings();
+        document.addEventListener("inventory-updated", () => {
+            updateBookings();
+            if (selectedBookingForCancel && !bookedBookings.some(b=>b.id===selectedBookingForCancel.id)) closeHostPopups();
+            if (listModal && !listModal.hidden) openBookingsPopup(lastListMode);
+        });
 
         function closeHostPopups() {
             if (listModal) listModal.hidden = true;
@@ -685,36 +603,52 @@ document.addEventListener("DOMContentLoaded", () => {
                             const checkIn = escapeText(b.check_in);
                             const checkOut = escapeText(b.check_out);
                             const guests = Number(b.guests) || 1;
-                            const status = escapeText(b.status);
+                            const status = escapeText(b.status || "pending");
                             const token = b.ticket_token ? escapeText(b.ticket_token) : "";
+                            const statusClass = `is-${String(b.status || "pending").toLowerCase()}`;
+                            const shortToken = token ? `${token.slice(0, 12)}…` : "";
 
                             const actionsHtml = isBooked
-                                ? `<div class="booking-modal-actions">
-                                       <button type="button" class="btn-outline js-request-cancel" data-booking-id="${Number(b.id)}">Cancel Reservation</button>
-                                   </div>`
-                                : `<div class="booking-modal-actions">
-                                       <form method="POST" action="/host/bookings/${Number(b.id)}/accept" class="inline-form">
-                                           <button type="submit" class="btn-primary">Accept</button>
-                                       </form>
-                                       <form method="POST" action="/host/bookings/${Number(b.id)}/decline" class="inline-form">
-                                           <button type="submit" class="btn-outline">Decline</button>
-                                       </form>
-                                   </div>`;
+                                ? `<button type="button" class="btn-outline js-request-cancel" data-booking-id="${Number(b.id)}">Cancel Reservation</button>`
+                                : `<form method="POST" action="/host/bookings/${Number(b.id)}/decline" class="inline-form">
+                                       <button type="submit" class="btn-outline">Decline</button>
+                                   </form>
+                                   <form method="POST" action="/host/bookings/${Number(b.id)}/accept" class="inline-form">
+                                       <button type="submit" class="btn-primary">Accept</button>
+                                   </form>`;
 
                             return `
-                                <article class="panel room-card">
-                                    <div class="room-header">
+                                <article class="host-booking-card">
+                                    <div class="host-booking-head">
                                         <h3>${roomName}</h3>
-                                        <span class="room-rate">${status}</span>
+                                        <span class="host-status-pill ${statusClass}">${status}</span>
                                     </div>
-                                    <div class="room-meta">
-                                        <span>Guest: <strong>${guestName}</strong></span>
-                                        <span>Check-in: <strong>${checkIn}</strong></span>
-                                        <span>Check-out: <strong>${checkOut}</strong></span>
-                                        <span>Guests: <strong>${guests}</strong></span>
-                                        ${token ? `<span>Token: <a href="/ticket/${encodeURIComponent(b.ticket_token)}">${token}</a></span>` : ""}
+
+                                    <div class="host-booking-grid">
+                                        <div class="host-booking-cell">
+                                            <small>Guest</small>
+                                            <strong>${guestName}</strong>
+                                        </div>
+                                        <div class="host-booking-cell">
+                                            <small>Guests</small>
+                                            <strong>${guests}</strong>
+                                        </div>
+                                        <div class="host-booking-cell">
+                                            <small>Check-in</small>
+                                            <strong>${checkIn}</strong>
+                                        </div>
+                                        <div class="host-booking-cell">
+                                            <small>Check-out</small>
+                                            <strong>${checkOut}</strong>
+                                        </div>
                                     </div>
-                                    ${actionsHtml}
+
+                                    <div class="host-booking-foot">
+                                        ${token ? `<a href="/ticket/${encodeURIComponent(b.ticket_token)}" target="_blank" rel="noopener noreferrer" class="host-ticket-link" title="${token}">View Ticket (${shortToken})</a>` : `<span></span>`}
+                                        <div class="host-booking-actions">
+                                            ${actionsHtml}
+                                        </div>
+                                    </div>
                                 </article>
                             `;
                         })
@@ -727,6 +661,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (listModal) listModal.hidden = false;
             if (popupBackdrop) popupBackdrop.hidden = false;
         }
+
 
         bookedCard.addEventListener("click", () => openBookingsPopup("booked"));
         pendingCard.addEventListener("click", () => openBookingsPopup("pending"));
@@ -817,8 +752,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const authCancelBtn = document.getElementById("auth-verify-cancel");
         const authSubmitBtn = document.getElementById("auth-verify-submit");
 
-        let currentRoom = { id: "", slug: "", name: "", capacity: 1, rate: 0 };
-        let unavailableSet = new Set();
+        let currentRoom = {};
+        let quote = null;
+        let quoteRequest;
+        let submitting = false;
+        const currency = new Intl.NumberFormat("en-IE", {style:"currency", currency:"EUR"});
+        const nightlyLabel = document.getElementById("summary-nightly");
+        let unavailable = null;
+        const hotelToday = () => new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Tirane", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
         let viewYear, viewMonth;
         let selectedStart = null;
         let selectedEnd = null;
@@ -837,31 +778,9 @@ document.addEventListener("DOMContentLoaded", () => {
             return new Date(y, m - 1, d);
         }
 
-        function expandRangesToSet(ranges) {
-            const set = new Set();
-            for (const r of ranges || []) {
-                if (!r.start_date || !r.end_date) continue;
-                const cur = parseISO(r.start_date);
-                const end = parseISO(r.end_date);
-                const stop = r.reason === "reserved" ? end : new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
-                let guard = 0;
-                while (cur < stop && guard < 730) {
-                    set.add(toISO(cur));
-                    cur.setDate(cur.getDate() + 1);
-                    guard++;
-                }
-            }
-            return set;
-        }
-
-        function hasUnavailableInRange(startISO, endISO) {
-            const cur = parseISO(startISO);
-            const end = parseISO(endISO);
-            while (cur < end) {
-                if (unavailableSet.has(toISO(cur))) return true;
-                cur.setDate(cur.getDate() + 1);
-            }
-            return false;
+        function hasUnavailableInRange(start, end) {
+            return unavailable === null || unavailable.some(range => range.start_date < end &&
+                (range.reason === "reserved" ? range.end_date > start : range.end_date >= start));
         }
 
         function setFeedback(msg, isError = true) {
@@ -889,7 +808,13 @@ document.addEventListener("DOMContentLoaded", () => {
             authFeedback.classList.add("is-error");
         }
 
+        const switchAuth=document.createElement("button");
+        switchAuth.type="button";
+        switchAuth.className="btn-outline";
+        authSubtitle?.after(switchAuth);
+        switchAuth.onclick=()=>openAuthPopup(authMode==="create"?"login":"create",pendingPayload?.guest_email);
         function openAuthPopup(mode, email, message) {
+            switchAuth.textContent=mode==="create"?"Already registered? Sign in":"New guest? Create account";
             authMode = mode;
             if (!authModal) return;
             if (authEmailInput) authEmailInput.value = email || "";
@@ -901,7 +826,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (authTitle) authTitle.textContent = "Set a Password Twice";
                 if (authSubtitle) {
                     authSubtitle.textContent =
-                        message || "No account found with this email. Enter a password twice to create your account and book.";
+                        message || "Choose a password and verify your email within 15 minutes.";
                 }
                 if (authPass1Label) authPass1Label.textContent = "Create Password (min. 8 characters)";
                 if (authConfirmWrap) authConfirmWrap.hidden = false;
@@ -911,7 +836,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (authTitle) authTitle.textContent = "Enter Your Password";
                 if (authSubtitle) {
                     authSubtitle.textContent =
-                        message || "This email is already registered. Enter your password to prove your identity and book.";
+                        message || "Use your existing account to book.";
                 }
                 if (authPass1Label) authPass1Label.textContent = "Account Password";
                 if (authConfirmWrap) authConfirmWrap.hidden = true;
@@ -935,8 +860,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         function populateGuests(capacity) {
             if (!guestsSelect) return;
-            const cap = Math.max(1, parseInt(capacity, 10) || 1);
-            guestsSelect.innerHTML = "";
+            const cap = Number.isInteger(capacity) && capacity <= 10 ? capacity : 0;
+            guestsSelect.replaceChildren(new Option("Choose guests", ""));
             for (let i = 1; i <= cap; i++) {
                 const opt = document.createElement("option");
                 opt.value = String(i);
@@ -945,20 +870,43 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        function updateSummary() {
-            if (checkInInput) checkInInput.value = selectedStart || "";
-            if (checkOutInput) checkOutInput.value = selectedEnd || "";
-            if (summaryCheckIn) summaryCheckIn.textContent = selectedStart || "—";
-            if (summaryCheckOut) summaryCheckOut.textContent = selectedEnd || "—";
+        guestsSelect?.addEventListener("change", updateSummary);
+        async function updateSummary() {
+            quoteRequest?.abort();
+            quote = null;
+            document.getElementById("review-price").textContent = "";
+            submitBtn.disabled = true;
+            checkInInput.value = selectedStart || "";
+            checkOutInput.value = selectedEnd || "";
+            summaryCheckIn.textContent = selectedStart || "—";
+            summaryCheckOut.textContent = selectedEnd || "—";
+            nightlyLabel.textContent = "—";
+            summaryTotal.textContent = "Choose dates and guests";
+            const guests = Number(guestsSelect.value);
+            if (!selectedStart || !selectedEnd || !guests || !unavailable ||
+                hasUnavailableInRange(selectedStart, selectedEnd)) return;
 
-            if (summaryTotal) {
-                if (selectedStart && selectedEnd) {
-                    const nights = Math.round((parseISO(selectedEnd) - parseISO(selectedStart)) / 86400000);
-                    const total = nights > 0 ? nights * currentRoom.rate : 0;
-                    summaryTotal.textContent = `€${total.toFixed(2)} (${nights} ${nights === 1 ? "night" : "nights"})`;
-                } else {
-                    summaryTotal.textContent = `€0.00`;
+            const request = new AbortController();
+            quoteRequest = request;
+            const params = new URLSearchParams({check_in:selectedStart,check_out:selectedEnd,guests});
+            summaryTotal.textContent = "Checking price…";
+            try {
+                const res = await fetch("/api/rooms/" + encodeURIComponent(currentRoom.slug) + "/quote?" + params,
+                    {signal:request.signal, cache:"no-store"});
+                const data = await res.json();
+                if (request.signal.aborted) return;
+                if (!res.ok) {
+                    summaryTotal.textContent = data.error || "Price unavailable";
+                    return;
                 }
+                if (![data.nights,data.nightly_cents,data.total_cents].every(n=>Number.isSafeInteger(n)&&n>0)) throw Error();
+                quote = data;
+                document.getElementById("review-price").textContent = "Stay total · " + currency.format(data.total_cents / 100);
+                nightlyLabel.textContent = currency.format(data.nightly_cents / 100);
+                summaryTotal.textContent = currency.format(data.total_cents / 100) + " · " + data.nights + (data.nights===1?" night":" nights");
+                submitBtn.disabled = submitting;
+            } catch {
+                if (!request.signal.aborted) summaryTotal.textContent = "Price unavailable. Reselect guests to retry.";
             }
         }
 
@@ -970,7 +918,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const startOffset = (firstOfMonth.getDay() + 6) % 7;
             const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-            const todayISO = toISO(new Date());
+            const todayISO = hotelToday();
 
             for (let i = 0; i < startOffset; i++) {
                 const spacer = document.createElement("span");
@@ -987,7 +935,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 btn.textContent = String(day);
 
                 const isPast = iso < todayISO;
-                const isUnavailable = unavailableSet.has(iso);
+                const checkoutOnly = selectedStart && !selectedEnd && iso > selectedStart && !hasUnavailableInRange(selectedStart, iso);
+                const tomorrow = toISO(new Date(viewYear, viewMonth, day + 1));
+                const isUnavailable = !checkoutOnly && hasUnavailableInRange(iso, tomorrow);
 
                 if (isUnavailable) {
                     btn.classList.add("is-unavailable");
@@ -1029,37 +979,29 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        function parseRate(value) {
-            if (typeof value === "number") return Number.isFinite(value) ? value : 0;
-            if (value == null) return 0;
-            const normalized = String(value).trim().replace(",", ".").replace(/[^0-9.]/g, "");
-            const parsed = parseFloat(normalized);
-            return Number.isFinite(parsed) ? parsed : 0;
-        }
-
         async function openBookingModal(triggerEl) {
             currentRoom = {
                 id: triggerEl.dataset.roomId || "",
                 slug: triggerEl.dataset.roomSlug || "",
                 name: triggerEl.dataset.roomName || "Room",
                 capacity: parseInt(triggerEl.dataset.roomCapacity || "1", 10) || 1,
-                rate: parseRate(triggerEl.dataset.roomRate),
             };
 
             if (idInput) idInput.value = currentRoom.id;
             if (slugInput) slugInput.value = currentRoom.slug;
             if (titleEl) titleEl.textContent = `Book ${currentRoom.name}`;
             if (metaEl) {
-                metaEl.textContent = `Up to ${currentRoom.capacity} ${currentRoom.capacity === 1 ? "guest" : "guests"}${currentRoom.rate ? ` · €${currentRoom.rate.toFixed(2)} / night` : ""}`;
+                metaEl.textContent = "Up to " + currentRoom.capacity + " guests · Choose dates and guests for your price.";
             }
             populateGuests(currentRoom.capacity);
 
-            const now = new Date();
+            const now = parseISO(hotelToday());
             viewYear = now.getFullYear();
             viewMonth = now.getMonth();
             selectedStart = null;
             selectedEnd = null;
-            unavailableSet = new Set();
+            unavailable = null;
+            const requested = currentRoom;
             updateSummary();
             setFeedback("");
             renderCalendar();
@@ -1071,31 +1013,24 @@ document.addEventListener("DOMContentLoaded", () => {
             if (currentRoom.slug) {
                 try {
                     const res = await fetch(`/api/rooms/${encodeURIComponent(currentRoom.slug)}/availability`);
-                    if (res.ok) {
-                        const data = await res.json();
-                        const apiCap = parseInt(data.capacity ?? data.Capacity ?? "", 10);
-                        if (apiCap > 0) {
-                            currentRoom.capacity = apiCap;
-                            populateGuests(currentRoom.capacity);
-                        }
-
-                        const apiRate = parseRate(data.nightly_rate ?? data.NightlyRate ?? data.rate);
-                        if (apiRate > 0) {
-                            currentRoom.rate = apiRate;
-                            if (metaEl) {
-                                metaEl.textContent = `Up to ${currentRoom.capacity} ${currentRoom.capacity === 1 ? "guest" : "guests"} · €${currentRoom.rate.toFixed(2)} / night`;
-                            }
-                            updateSummary();
-                        }
-
-                        unavailableSet = expandRangesToSet(data.unavailable);
-                        renderCalendar();
-                    }
-                } catch (_) {}
+                    if (!res.ok) throw new Error();
+                    const data = await res.json();
+                    if (requested !== currentRoom) return;
+                    if (!Array.isArray(data.unavailable)) throw new Error();
+                    currentRoom.capacity = data.capacity;
+                    populateGuests(currentRoom.capacity);
+                    unavailable = data.unavailable;
+                    updateSummary();
+                    renderCalendar();
+                } catch (_) {
+                    if (requested === currentRoom) setFeedback("Live availability is unavailable. Reopen the calendar to retry.");
+                }
             }
         }
 
         function closeBookingModal() {
+            quoteRequest?.abort();
+            quote = null;
             modal.hidden = true;
             if (authModal) authModal.hidden = true;
             backdrop.hidden = true;
@@ -1104,6 +1039,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         async function submitReservation(payload) {
+            if (submitting) return;
+            submitting = true;
             if (submitBtn) submitBtn.disabled = true;
             if (authSubmitBtn) authSubmitBtn.disabled = true;
             try {
@@ -1115,6 +1052,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 const data = await res.json();
 
                 if (!res.ok) {
+                    if (data.price_changed) {
+                        closeAuthPopup();
+                        pendingPayload = null;
+                        setFeedback(data.error);
+                        await updateSummary();
+                        summaryTotal.scrollIntoView({block:"center",behavior:"instant"});
+                        return;
+                    }
                     if (data.requires_password) {
                         openAuthPopup("login", payload.guest_email, data.error);
                         return;
@@ -1132,15 +1077,18 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
+                if (data.verification_url) {window.location.assign(data.verification_url);return;}
                 if (data.ticket_url) {
                     window.location.href = data.ticket_url;
                     return;
                 }
                 setFeedback(`Reservation submitted. Ticket: ${data.ticket_token}`, false);
             } catch (_) {
-                setFeedback("Network error while submitting reservation.");
+                const report=authModal && !authModal.hidden ? setAuthFeedback : setFeedback;
+                report("Unable to confirm. Reconnect and check your email or stays before retrying.");
             } finally {
-                if (submitBtn) submitBtn.disabled = false;
+                submitting = false;
+                if (submitBtn) submitBtn.disabled = !quote;
                 if (authSubmitBtn) authSubmitBtn.disabled = false;
             }
         }
@@ -1214,17 +1162,19 @@ document.addEventListener("DOMContentLoaded", () => {
             e.preventDefault();
             setFeedback("");
 
-            if (!selectedStart || !selectedEnd) {
+            if (!selectedStart || !selectedEnd || hasUnavailableInRange(selectedStart, selectedEnd)) {
                 setFeedback("Please select both a check-in and check-out date on the calendar.");
                 return;
             }
 
+            if (!quote || submitting) return;
             const isLoggedIn = form.dataset.loggedIn === "true";
             const payload = {
                 slug: slugInput ? slugInput.value : "",
                 check_in: selectedStart,
                 check_out: selectedEnd,
-                guests: guestsSelect ? (parseInt(guestsSelect.value, 10) || 1) : 1,
+                guests: Number(guestsSelect.value),
+                expected_total_cents: quote.total_cents,
                 notes: document.getElementById("booking-notes")?.value.trim() || "",
             };
 

@@ -1,15 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"html/template"
-	"io"
 	"log"
+	"math"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,11 +23,16 @@ import (
 	"KekeziHotelProject/internal/database"
 	"KekeziHotelProject/internal/ical"
 	"KekeziHotelProject/internal/models"
+	"KekeziHotelProject/internal/push"
 
 	"gorm.io/gorm"
 )
 
 type NavPageData struct {
+	Hotel     models.Hotel
+	Preview   bool
+	Guide     *catalog.Guide
+	Guides    []catalog.Guide
 	LoggedIn  bool
 	IsHost    bool
 	UserEmail string
@@ -42,7 +50,13 @@ type RoomDetailPageData struct {
 }
 
 type HostPageData struct {
+	History    map[uint][]models.BookingEvent
+	Recent     []models.BookingEvent
+	PushKey    string
+	Failed     int64
+	MailFailed int64
 	NavPageData
+	Calendars []ical.Status
 	HostEmail string
 	Rooms     []models.Room
 	Bookings  []models.Booking
@@ -87,60 +101,44 @@ func renderTemplate(w http.ResponseWriter, r *http.Request, templateName string,
 	tmplPath := filepath.Join("web", "templates", templateName)
 	tmpl, err := template.ParseFiles(tmplPath)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		inventoryError(w, err)
 		return
 	}
 
-	w.WriteHeader(status)
-	if err := tmpl.Execute(w, data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	var body bytes.Buffer
+	if err := tmpl.Execute(&body, data); err != nil {
+		inventoryError(w, err)
+		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = body.WriteTo(w)
 }
 
-func loadICalFeedsFromEnv() []ical.RoomFeed {
-	raw := strings.TrimSpace(os.Getenv("BOOKING_ICS_FEEDS"))
-	if raw == "" {
-		return nil
-	}
-
-	var feeds []ical.RoomFeed
-	for entry := range strings.SplitSeq(raw, ",") {
-		parts := strings.SplitN(strings.TrimSpace(entry), "=", 2)
-		if len(parts) != 2 {
-			continue
-		}
-		roomID64, err := strconv.ParseUint(strings.TrimSpace(parts[0]), 10, 64)
-		if err != nil || roomID64 == 0 {
-			continue
-		}
-		url := strings.TrimSpace(parts[1])
-		if url != "" {
-			feeds = append(feeds, ical.RoomFeed{
-				RoomID: uint(roomID64),
-				ICSURL: url,
-			})
-		}
-	}
-	return feeds
+func inventoryError(w http.ResponseWriter, err error) {
+	code, msg := booking.HTTPError(err)
+	http.Error(w, msg, code)
 }
 
 func main() {
+	auth.LogMailConfiguration()
 	db, err := database.Connect()
 	if err != nil {
 		log.Fatalf("database init failed: %v", err)
 	}
-	if err := database.SeedRooms(db); err != nil {
-		log.Fatalf("seed rooms failed: %v", err)
+	feeds, err := ical.Configure(os.Getenv("KEKEZI_CALENDARS"), os.Getenv("BOOKING_ICS_FEEDS"))
+	if err != nil {
+		log.Fatal(err)
 	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	if feeds := loadICalFeedsFromEnv(); len(feeds) > 0 {
-		syncer := ical.NewSyncer(db, feeds, 15*time.Minute)
-		go syncer.Start(ctx, func(syncErr error) {
-			log.Printf("ical sync warning: %v", syncErr)
-		})
+	for _, f := range feeds {
+		var room models.Room
+		if db.First(&room, f.RoomID).Error != nil {
+			log.Fatal("unknown calendar room ID")
+		}
+	}
+	syncer := ical.NewSyncer(db, feeds)
+	if len(feeds) > 0 {
+		go syncer.Start(context.Background())
 	}
 
 	authMgr := auth.NewManager(db)
@@ -153,12 +151,13 @@ func main() {
 	}
 
 	buildNavData := func(r *http.Request) NavPageData {
+		hotel := hotelInfo(db)
 		sess, ok := authMgr.ReadSession(r)
 		if !ok {
-			return NavPageData{}
+			return NavPageData{Hotel: hotel}
 		}
 		return NavPageData{
-			LoggedIn:  true,
+			Hotel: hotel, LoggedIn: true,
 			IsHost:    sess.Role == models.RoleHost,
 			UserEmail: sess.Email,
 			UserRole:  sess.Role,
@@ -166,6 +165,10 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, "web/static/sw.js")
+	})
 
 	staticDir := filepath.Join("web", "static")
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
@@ -181,8 +184,11 @@ func main() {
 	mux.HandleFunc("GET /rooms", func(w http.ResponseWriter, r *http.Request) {
 		rooms, err := bookingSvc.ListRooms()
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
+		}
+		if !buildNavData(r).IsHost {
+			rooms = slices.DeleteFunc(rooms, func(r models.Room) bool { return !r.IsActive })
 		}
 		for i := range rooms {
 			booking.HydrateRoomPresentation(&rooms[i])
@@ -204,7 +210,7 @@ func main() {
 		rooms, err := bookingSvc.ListRooms()
 		if err == nil {
 			for i := range rooms {
-				if rooms[i].Slug == slug {
+				if rooms[i].Slug == slug && (rooms[i].IsActive || buildNavData(r).IsHost) {
 					booking.HydrateRoomPresentation(&rooms[i])
 					renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
 						NavPageData: buildNavData(r),
@@ -215,24 +221,40 @@ func main() {
 			}
 		}
 
-		for _, rm := range catalog.DefaultRooms() {
-			if rm.Slug == slug {
-				booking.HydrateRoomPresentation(&rm)
-				renderTemplate(w, r, "room_detail.html", RoomDetailPageData{
-					NavPageData: buildNavData(r),
-					Room:        rm,
-				}, http.StatusOK)
-				return
-			}
+		if err != nil {
+			inventoryError(w, err)
+			return
 		}
-
 		http.NotFound(w, r)
 	})
 
 	mux.HandleFunc("GET /city", func(w http.ResponseWriter, r *http.Request) {
-		renderTemplate(w, r, "city.html", buildNavData(r), http.StatusOK)
+		data := buildNavData(r)
+		data.Guides = catalog.Guides()
+		renderTemplate(w, r, "city.html", data, 200)
+	})
+	mux.HandleFunc("GET /city/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		data := buildNavData(r)
+		data.Guides = catalog.Guides()
+		data.Guide = catalog.GuideBySlug(r.PathValue("slug"))
+		if data.Guide == nil {
+			http.NotFound(w, r)
+			return
+		}
+		renderTemplate(w, r, "city.html", data, 200)
 	})
 
+	mux.HandleFunc("GET /verify", authHandlers.VerificationPage)
+	mux.HandleFunc("POST /verify", bookingSvc.Verify(authMgr))
+	mux.HandleFunc("POST /verify/resend", authHandlers.Resend)
+	go func() {
+		for {
+			if err := bookingSvc.Expire(); err != nil {
+				log.Print("hold expiry failed")
+			}
+			time.Sleep(30 * time.Second)
+		}
+	}()
 	mux.HandleFunc("GET /login", authHandlers.HandleLoginPage)
 	mux.HandleFunc("POST /login", authHandlers.HandleLoginSubmit)
 	mux.HandleFunc("POST /register", authHandlers.HandleRegisterSubmit)
@@ -253,29 +275,80 @@ func main() {
 		}
 	}
 
+	mux.HandleFunc("POST /host/settings", requireHost(settings(db)))
+	notifications := push.NewService(db, push.LoadConfigFromEnv())
+	go notifications.Start(context.Background())
+	var feed inventoryFeed
+	go feed.listen(context.Background())
+	mux.HandleFunc("GET /host/events", requireHost(feed.stream(authMgr)))
+	go bookingSvc.StartReservationMail(context.Background())
+	for _, route := range []string{"POST /host/subscription", "DELETE /host/subscription"} {
+		mux.HandleFunc(route, requireHost(func(w http.ResponseWriter, r *http.Request) {
+			sess, ok := authMgr.ReadSession(r)
+			if !ok || sess.Role != models.RoleHost {
+				http.Error(w, "Forbidden", 403)
+				return
+			}
+			notifications.Manage(w, r, sess.UserID)
+		}))
+	}
+	mux.HandleFunc("GET /private/calendar/{token}", syncer.Export)
+	mux.HandleFunc("POST /host/sync/{id}", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseUint(r.PathValue("id"), 10, 32)
+		if err != nil || id == 0 {
+			http.Error(w, "Invalid room", 400)
+			return
+		}
+		if err := syncer.Sync(r.Context(), uint(id), r.PostFormValue("review")); err != nil {
+			log.Printf("Room %d calendar: %s", id, err)
+		}
+		http.Redirect(w, r, "/host#calendars", http.StatusSeeOther)
+	}))
 	mux.HandleFunc("GET /host", requireHost(func(w http.ResponseWriter, r *http.Request) {
 		rooms, err := bookingSvc.ListRooms()
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 		bookings, err := bookingSvc.ListAllBookings()
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 		blocks, err := bookingSvc.ListAllBlocks()
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 
-		renderTemplate(w, r, "host.html", HostPageData{
+		history, recent, err := bookingSvc.History()
+		if err != nil {
+			inventoryError(w, err)
+			return
+		}
+		var failed int64
+		if err := db.Model(&models.PushDelivery{}).Where("attempts>=6").Count(&failed).Error; err != nil {
+			inventoryError(w, err)
+			return
+		}
+		var mailFailed int64
+		if err := db.Model(&models.ReservationMail{}).Where("attempts>=6").Count(&mailFailed).Error; err != nil {
+			inventoryError(w, err)
+			return
+		}
+		key := ""
+		if notifications.Enabled() {
+			key = notifications.PublicKey()
+		}
+		for i := range rooms {
+			booking.HydrateRoomPresentation(&rooms[i])
+		}
+		renderTemplate(w, r, "host.html", HostPageData{History: history, Recent: recent, PushKey: key, Failed: failed, MailFailed: mailFailed,
 			NavPageData: buildNavData(r),
-			HostEmail:   hostEmail,
-			Rooms:       rooms,
-			Bookings:    bookings,
-			Blocks:      blocks,
+			HostEmail:   hostEmail, Calendars: syncer.Status(),
+			Rooms:    rooms,
+			Bookings: bookings,
+			Blocks:   blocks,
 		}, http.StatusOK)
 	}))
 
@@ -290,7 +363,7 @@ func main() {
 			return
 		}
 		if _, err := bookingSvc.AddManualBlock(uint(roomID64), r.FormValue("start_date"), r.FormValue("end_date")); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			inventoryError(w, err)
 			return
 		}
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
@@ -303,7 +376,7 @@ func main() {
 			return
 		}
 		if err := bookingSvc.DeleteBlock(uint(blockID64)); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
@@ -317,10 +390,19 @@ func main() {
 				http.NotFound(w, r)
 				return
 			}
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 
+		session, ok := authMgr.ReadSession(r)
+		if ok && session.UserID != b.UserID && session.Role != models.RoleHost {
+			http.NotFound(w, r)
+			return
+		}
+		if !ok {
+			http.Redirect(w, r, "/login?next="+r.URL.EscapedPath(), 303)
+			return
+		}
 		renderTemplate(w, r, "ticket.html", TicketPageData{
 			NavPageData: buildNavData(r),
 			Token:       b.TicketToken,
@@ -340,13 +422,13 @@ func main() {
 
 		bookings, err := bookingSvc.ListBookingsByUserID(sess.UserID)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 
 		rooms, err := bookingSvc.ListRooms()
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 
@@ -391,7 +473,7 @@ func main() {
 			return
 		}
 		if err := bookingSvc.UpdateBookingStatus(id, "accepted"); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
@@ -404,7 +486,7 @@ func main() {
 			return
 		}
 		if err := bookingSvc.UpdateBookingStatus(id, "declined"); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
@@ -417,7 +499,7 @@ func main() {
 			return
 		}
 		if err := bookingSvc.UpdateBookingStatus(id, "cancelled"); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			inventoryError(w, err)
 			return
 		}
 		http.Redirect(w, r, "/host", http.StatusSeeOther)
@@ -453,6 +535,7 @@ func main() {
 			lines = append(lines, a.Label)
 		}
 
+		booking.HydrateRoomPresentation(&room)
 		renderTemplate(w, r, "host_room_edit.html", HostRoomEditPageData{
 			NavPageData:   buildNavData(r),
 			Room:          room,
@@ -476,26 +559,32 @@ func main() {
 		}
 
 		capacity, err := strconv.Atoi(r.FormValue("capacity"))
-		if err != nil || capacity < 1 {
-			capacity = room.Capacity
-		}
-
-		room.Name = strings.TrimSpace(r.FormValue("name"))
-		room.Description = strings.TrimSpace(r.FormValue("description"))
-		room.Capacity = capacity
-		room.IsActive = r.FormValue("is_active") == "1"
-
-		if err := db.Save(&room).Error; err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+		if err != nil || capacity < 1 || capacity > 10 || strings.TrimSpace(r.FormValue("name")) == "" {
+			http.Error(w, "Invalid capacity or room name", 400)
 			return
 		}
 
-		_ = db.Where("room_id = ?", room.ID).Delete(&models.RoomOccupancyRate{}).Error
+		room.RoomNumber = strings.TrimSpace(r.FormValue("room_number"))
+		room.Beds = strings.TrimSpace(r.FormValue("beds"))
+		room.Area = strings.TrimSpace(r.FormValue("area"))
+		room.Name = strings.TrimSpace(r.FormValue("name"))
+		room.Description = strings.TrimSpace(r.FormValue("description"))
+		if len(room.RoomNumber) > 30 || len(room.Name) > 120 || len(room.Beds) > 120 || len(room.Area) > 40 || len(room.Description) > 5000 {
+			http.Error(w, "Room information too long", 400)
+			return
+		}
+		room.Capacity = capacity
+		room.IsActive = r.FormValue("is_active") == "1"
+
 		var newRates []models.RoomOccupancyRate
 		for g := 1; g <= capacity; g++ {
 			raw := strings.TrimSpace(r.FormValue(fmt.Sprintf("rate_%d", g)))
 			price, parseErr := strconv.ParseFloat(raw, 64)
-			if parseErr != nil || price < 0 {
+			if raw != "" && (parseErr != nil || math.IsNaN(price) || math.IsInf(price, 0) || price < 0 || price >= 1e8) {
+				http.Error(w, "Invalid rate", 400)
+				return
+			}
+			if raw == "" {
 				price = room.NightlyRate
 			}
 			newRates = append(newRates, models.RoomOccupancyRate{
@@ -504,15 +593,13 @@ func main() {
 				NightlyRate: price,
 			})
 		}
-		if len(newRates) > 0 {
-			_ = db.Create(&newRates).Error
-			_ = db.Model(&room).Update("nightly_rate", newRates[0].NightlyRate).Error
-		}
-
-		_ = db.Where("room_id = ?", room.ID).Delete(&models.RoomAmenity{}).Error
 		var newAmenities []models.RoomAmenity
 		for _, line := range strings.Split(r.FormValue("amenities"), "\n") {
 			label := strings.TrimSpace(line)
+			if len(label) > 120 || len(newAmenities) > 100 {
+				http.Error(w, "Too many amenities or label too long", 400)
+				return
+			}
 			if label != "" {
 				newAmenities = append(newAmenities, models.RoomAmenity{
 					RoomID: room.ID,
@@ -520,56 +607,37 @@ func main() {
 				})
 			}
 		}
-		if len(newAmenities) > 0 {
-			_ = db.Create(&newAmenities).Error
+		room.NightlyRate = newRates[0].NightlyRate
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := bookingSvc.LockRoomForEdit(tx, room.ID, capacity); err != nil {
+				return err
+			}
+			if err := tx.Model(&room).Select("room_number", "beds", "area", "name", "description", "capacity", "is_active", "nightly_rate").Updates(&room).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("room_id = ?", room.ID).Delete(&models.RoomOccupancyRate{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Create(&newRates).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("room_id = ?", room.ID).Delete(&models.RoomAmenity{}).Error; err != nil {
+				return err
+			}
+			if len(newAmenities) > 0 {
+				return tx.Create(&newAmenities).Error
+			}
+			return nil
+		}); err != nil {
+			inventoryError(w, err)
+			return
 		}
-
 		http.Redirect(w, r, "/host/rooms/"+slug+"/edit?saved=1", http.StatusSeeOther)
 	}))
 
-	mux.HandleFunc("POST /host/rooms/{slug}/images", requireHost(func(w http.ResponseWriter, r *http.Request) {
-		slug := strings.TrimSpace(r.PathValue("slug"))
-		var room models.Room
-		if err := db.Where("slug = ?", slug).First(&room).Error; err != nil {
-			http.NotFound(w, r)
-			return
-		}
-
-		if err := r.ParseMultipartForm(20 << 20); err != nil {
-			http.Error(w, "File too large", http.StatusBadRequest)
-			return
-		}
-
-		for _, fh := range r.MultipartForm.File["images"] {
-			ext := strings.ToLower(filepath.Ext(fh.Filename))
-			if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
-				continue
-			}
-
-			src, err := fh.Open()
-			if err != nil {
-				continue
-			}
-			data, err := io.ReadAll(src)
-			src.Close()
-			if err != nil || len(data) == 0 {
-				continue
-			}
-
-			contentType := http.DetectContentType(data)
-			img := models.RoomImage{
-				RoomID:      room.ID,
-				ContentType: contentType,
-				Data:        data,
-			}
-			if err := db.Create(&img).Error; err == nil {
-				_ = db.Model(&img).Update("url", fmt.Sprintf("/api/room-images/%d", img.ID)).Error
-			}
-		}
-
-		http.Redirect(w, r, "/host/rooms/"+slug+"/edit", http.StatusSeeOther)
-	}))
-
+	for _, path := range []string{"POST /host/rooms/{slug}/images", "POST /host/rooms/{slug}/images/{imageID}/delete", "POST /host/rooms/{slug}/gallery"} {
+		mux.HandleFunc(path, requireHost(gallery(db)))
+	}
 	mux.HandleFunc("GET /api/room-images/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseUint(r.PathValue("id"), 10, 64)
 		if err != nil || id == 0 {
@@ -586,18 +654,7 @@ func main() {
 		_, _ = w.Write(img.Data)
 	})
 
-	mux.HandleFunc("POST /host/rooms/{slug}/images/{imageID}/delete", requireHost(func(w http.ResponseWriter, r *http.Request) {
-		slug := strings.TrimSpace(r.PathValue("slug"))
-		imgID, err := strconv.ParseUint(r.PathValue("imageID"), 10, 64)
-		if err != nil || imgID == 0 {
-			http.Error(w, "Invalid image ID", http.StatusBadRequest)
-			return
-		}
-
-		_ = db.Delete(&models.RoomImage{}, uint(imgID)).Error
-		http.Redirect(w, r, "/host/rooms/"+slug+"/edit", http.StatusSeeOther)
-	}))
-
+	mux.HandleFunc("GET /api/rooms/{slug}/quote", bookingSvc.HandleQuote)
 	mux.HandleFunc("GET /api/rooms/{slug}/availability", bookingSvc.HandleRoomAvailability)
 	mux.HandleFunc("POST /api/reservations", bookingSvc.HandleCreateReservationWithAuth(authMgr))
 
@@ -605,9 +662,28 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
-	addr := ":" + port
-	log.Printf("Hotel Kekezi running on http://localhost%s", addr)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+	addr := os.Getenv("BIND_ADDRESS") + ":" + port
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		log.Fatalf("Hotel Kekezi pid=%d could not bind: %v", os.Getpid(), err)
+	}
+	log.Printf("Hotel Kekezi pid=%d listening on %s", os.Getpid(), listener.Addr())
+	server := &http.Server{Addr: addr, ReadHeaderTimeout: 10 * time.Second, Handler: http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" && !strings.HasSuffix(r.URL.Path, "/images") {
+			r.Body = http.MaxBytesReader(w, r.Body, 128<<10)
+		}
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if !strings.HasPrefix(r.URL.Path, "/static/") {
+			w.Header().Set("Cache-Control", "private, no-store")
+		}
+		if strings.HasPrefix(r.URL.Path, "/ticket/") || strings.HasPrefix(r.URL.Path, "/host") || r.URL.Path == "/my-stay" {
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		}
+		mux.ServeHTTP(w, r)
+	}))}
+	if err := server.Serve(listener); err != nil {
 		log.Fatal(err)
 	}
 }

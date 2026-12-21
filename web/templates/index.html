@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hotel SS KEKEZI — Official Website</title>
+    <meta name="description" content="{{.Hotel.Intro}}">
+    <title>{{.Hotel.Name}} — Official Website</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link
             rel="stylesheet"
@@ -11,13 +12,20 @@
             integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
             crossorigin=""
     />
+    <meta name="theme-color" content="#3a2c22">
+    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    {{if not .Preview}}<link rel="manifest" href="/static/hotel.webmanifest">
+    <script defer src="/static/js/install.js"></script>{{end}}
+<link rel="stylesheet" href="/static/css/experience.css">
+    <link rel="stylesheet" href="/static/css/public.css">
+    <script defer src="/static/js/public.js"></script>
 </head>
-<body id="top">
+<body class="guest index" id="top">
 <header class="site-header is-blended" id="site-header">
     <div class="container header-inner">
-        <a href="#top" class="brand brand-logo-link" id="brand-logo-btn" aria-label="Hotel SS KEKEZI — Return to top">
-            <img src="/static/images/hotel-logo-white.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-white" />
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        <a href="#top" class="brand brand-logo-link" id="brand-logo-btn" aria-label="{{.Hotel.Name}} — Return to top">
+            <img src="/static/images/hotel-logo-white.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-white" />
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
         </a>
 
         <button
@@ -39,8 +47,8 @@
 
 <aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
     <div class="nav-drawer-head">
-        <a href="/" class="brand brand-logo-link" aria-label="Hotel SS KEKEZI">
-            <img src="/static/images/hotel-logo-dark.png" alt="Hotel SS KEKEZI logo" class="brand-logo-img logo-dark" />
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
         </a>
         <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
     </div>
@@ -59,12 +67,12 @@
             <button type="submit">Logout</button>
         </form>
         {{else}}
-        <a href="/login">Login</a>
+        {{if not .Preview}}<a href="/login">Login</a>{{end}}
         {{end}}
     </nav>
 </aside>
 
-<section class="hotel-showcase" aria-label="Hotel SS KEKEZI Highlights">
+<section class="hotel-showcase" aria-label="{{.Hotel.Name}} Highlights">
     <div class="showcase-stage" id="showcase-stage">
         <article class="showcase-slide is-active" data-slide="0">
             <div
@@ -76,10 +84,9 @@
             ></div>
             <div class="showcase-overlay"></div>
             <div class="container showcase-content">
-                <h1>Hotel SS KEKEZI</h1>
-                <p>
-                    Where Gjirokastër’s timeless stone heritage meets calm, sun-lit rooms and sweeping views over the historic city.
-                </p>
+                <span class="chapter">Gjirokastër &nbsp; / &nbsp; Albania</span>
+                <h1>{{.Hotel.Name}}</h1>
+                <p>{{.Hotel.Intro}}</p>
                 <div class="hero-actions">
                     <a href="/rooms" class="btn-showcase-primary">Explore Rooms</a>
                     <a href="/city" class="btn-showcase-outline">Discover Gjirokastër</a>
@@ -134,7 +141,7 @@
     <button type="button" class="showcase-arrow next" id="showcase-next" aria-label="Next slide">&#8594;</button>
 
     <div class="container showcase-controls">
-        <div class="showcase-dots" role="tablist" aria-label="Hotel story chapters">
+        <div class="showcase-dots" role="group" aria-label="Hotel story chapters">
             <button type="button" class="showcase-dot active" data-target="0" aria-label="Slide 1"></button>
             <button type="button" class="showcase-dot" data-target="1" aria-label="Slide 2"></button>
             <button type="button" class="showcase-dot" data-target="2" aria-label="Slide 3"></button>
@@ -142,21 +149,38 @@
     </div>
 </section>
 
+<section class="container story" aria-labelledby="about">
+    <header><span class="chapter">About the Hotel</span><h2 id="about">Where Gjirokastër’s timeless stone heritage meets calm, sun-lit rooms and sweeping views over the historic city.</h2></header>
+    <article><img loading="lazy" src="/static/images/hotel-building-portrait.jpg" alt="Hotel façade above the terrace"><p><strong>Prime Location in Gjirokastër:</strong> Set in the heart of the city, {{.Hotel.Name}} puts Gjirokastër’s historic stone streets, Ottoman bazaar, and cultural landmarks right at your doorstep. Follow the cobbled lanes of the <a href="/city/old-bazaar">Old Bazaar</a> past timber shopfronts and look up to <a href="/city/gjirokaster-castle">Gjirokastër Castle (Kalaja)</a> above the rooftops. Nearby, the Obelisk of Education offers another perspective, with the stone houses of Varosh and Palorto rising in tiers across the hillside. Back on Rruga e Zejtarëve, the hotel is close to the bustle of the bazaar and the quiet of the old town’s upper streets.</p></article>
+    <article><p><strong>Thoughtful, Quiet Rooms:</strong> Step into bright, air-conditioned rooms finished with warm parquet floors, private bathrooms, and sweeping city views. Full soundproofing and fast, complimentary Wi-Fi let you unwind in complete peace after a day of exploring.</p><a href="/rooms">Explore rooms and availability →</a></article>
+    <article><img loading="lazy" src="/static/images/hotel-service-portrait.jpg" alt="Warm light in a guest room"><p><strong>Authentic Flavors &amp; Morning Breakfast:</strong> Wake up to a generous breakfast of warm homemade dishes, fresh-baked pastries, and rich coffee. Later in the day, our family-friendly restaurant brings people together over traditional local specialties, stone-baked pizza, and sizzling barbecue grill favorites.</p></article>
+    <article><p><strong>Relaxed Terrace &amp; Attentive Care:</strong> Enjoy slow afternoons on our open terrace and outdoor seating area, backed by free Wi-Fi throughout, convenient room service, 24-hour security, and easy shuttle transfers on request.</p></article>
+</section>
 <main class="container main-layout">
     <section class="hotel-content">
-        <div class="panel">
-            <h2>About the Hotel</h2>
-            <p>
-                <strong>Prime Location in Gjirokastër:</strong> Set in the heart of the city, Hotel SS KEKEZI puts Gjirokastër’s historic stone streets, Ottoman bazaar, and cultural landmarks right at your doorstep.
-                <br><br>
-                <strong>Thoughtful, Quiet Rooms:</strong> Step into bright, air-conditioned rooms finished with warm parquet floors, private bathrooms, and sweeping city views. Full soundproofing and fast, complimentary Wi-Fi let you unwind in complete peace after a day of exploring.
-                <br><br>
-                <strong>Authentic Flavors &amp; Morning Breakfast:</strong> Wake up to a generous breakfast of warm homemade dishes, fresh-baked pastries, and rich coffee. Later in the day, our family-friendly restaurant brings people together over traditional local specialties, stone-baked pizza, and sizzling barbecue grill favorites.
-                <br><br>
-                <strong>Relaxed Terrace &amp; Attentive Care:</strong> Enjoy slow afternoons on our open terrace and outdoor seating area, backed by free Wi-Fi throughout, convenient room service, 24-hour security, and easy shuttle transfers on request.
-            </p>
-        </div>
-
+        <section class="panel plan" aria-labelledby="plan-title">
+            <span class="chapter">Guest information</span>
+            <h2 id="plan-title">Plan your stay</h2>
+            <div class="visit">
+                <div>
+                    <h3>Arrival</h3>
+                    <dl>
+                        <dt>Check-in</dt><dd>{{.Hotel.CheckIn}}</dd>
+                        <dt>Check-out</dt><dd>{{.Hotel.CheckOut}}</dd>
+                    </dl>
+                    <a href="#hotel-map">{{.Hotel.Address}} <span aria-hidden="true">↘</span></a>
+                </div>
+                <div>
+                    <h3>Plan ahead</h3>
+                    <a href="/city">Explore Gjirokastër <span aria-hidden="true">→</span></a>
+                    <a class="plan-dates" href="/rooms">Check dates and prices <span aria-hidden="true">→</span></a>
+                    {{if .Hotel.Phone}}<a href="tel:{{.Hotel.Phone}}">{{.Hotel.Phone}}</a>{{end}}
+                    {{if .Hotel.Email}}<a href="mailto:{{.Hotel.Email}}">{{.Hotel.Email}}</a>{{end}}
+                </div>
+            </div>
+            <h3>Reservation information</h3>
+            <p class="policy">{{.Hotel.Policies}}</p>
+        </section>
         <section class="panel" aria-labelledby="popular-facilities-heading">
             <h2 id="popular-facilities-heading">Most Popular Facilities</h2>
             <ul class="amenity-list facility-icon-list">
@@ -237,6 +261,7 @@
         </section>
 
         <div class="panel">
+            <a href="/city" class="bazaar"><img src="/static/images/hotel-history.jpg" alt="Shops along the stone street of the Old Bazaar" loading="lazy"></a>
             <h2>Around Gjirokastër</h2>
             <p>
                 Explore historic stone alleys, viewpoints, and traditional dining—with practical walking and driving tips on the <a href="/city">City &amp; Places</a> page.
@@ -251,37 +276,42 @@
                 <h2>Hotel Location &amp; Directions</h2>
             </div>
             <p class="direction-copy">
-                See where the hotel sits on the map, or toggle the recommended approach route when you are ready to head over.
+                See where the hotel sits on the map, or toggle the recommended approach route when you are ready to head over. You can also <a href="/city#travel">choose nearby travel tips</a> for the journey.
             </p>
 
-            <button type="button" id="get-directions-btn" class="btn-primary">
-                Get Direction to the Hotel
+            <button type="button" id="get-directions-btn" class="btn-primary" aria-controls="direction-panel" aria-expanded="false">
+                Show Approach Route
             </button>
 
-            <div id="hotel-map" class="map-frame" data-mode="pin"></div>
+            <div id="hotel-map" data-lat="{{.Hotel.Latitude}}" data-lon="{{.Hotel.Longitude}}" data-label="{{.Hotel.Name}} · {{.Hotel.Address}}" class="map-frame" data-mode="pin"></div>
 
+            <p id="map-status" role="status" hidden>Street map unavailable. Use the written approach below or open Google Maps.</p>
             <div id="direction-panel" class="direction-status" hidden>
                 <strong id="direction-route-title">Recommended Approach Route</strong>
+                <p>The numbered pins show the recommended checkpoints. Follow the written directions between them.</p>
                 <ol id="direction-steps-list" class="direction-steps-list"></ol>
-                <a
-                        id="external-maps-link"
-                        href="https://www.google.com/maps/dir/?api=1&destination=..."
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="btn-primary"
-                >
-                    Open in Maps
-                </a>
-
             </div>
+            <p class="direction-copy">Check that Google Maps shows all six approach points before starting. Maps may name them after nearby places or change roads between them.</p>
+            <a id="external-maps-link" class="btn-primary" target="_blank" rel="noopener noreferrer"
+               href="https://www.google.com/maps/dir/?api=1&amp;destination={{.Hotel.Latitude}}%2C{{.Hotel.Longitude}}&amp;waypoints=40.089115%2C20.139212%7C40.081724%2C20.131314%7C40.077735%2C20.130749%7C40.075201%2C20.135173%7C40.074385%2C20.136463%7C40.074061%2C20.137967&amp;travelmode=driving">
+                Open hotel approach in Google Maps
+            </a>
+            <details id="mobile-approach" hidden>
+                <summary>Missing stops on mobile?</summary>
+                <p>Mobile browsers may omit checkpoints. Use these two links in order, switching only when safely parked. Both parts use the same approach points.</p>
+                <p><a id="approach-first" target="_blank" rel="noopener noreferrer">1 · Current location to Hysen Hoxha Street</a></p>
+                <p><a id="approach-last" target="_blank" rel="noopener noreferrer">2 · Hysen Hoxha Street to {{.Hotel.Name}}</a></p>
+            </details>
         </div>
     </aside>
 </main>
 
 <footer class="site-footer">
     <div class="container footer-inner">
-        <span>Hotel SS KEKEZI · Gjirokastër</span>
-        <span>Official Direct Website</span>
+        <span>{{.Hotel.Name}} · Gjirokastër</span>
+        <address>{{.Hotel.Address}}<br>{{if .Hotel.Phone}}<a href="tel:{{.Hotel.Phone}}">{{.Hotel.Phone}}</a> {{end}}{{if .Hotel.Email}}<a href="mailto:{{.Hotel.Email}}">{{.Hotel.Email}}</a>{{end}}</address>
+        <div>Check-in {{.Hotel.CheckIn}}<br>Check-out {{.Hotel.CheckOut}}</div>
+        <div>Official Direct Website<br><a href="/rooms">Check dates &amp; prices →</a></div>
     </div>
 </footer>
 
@@ -290,6 +320,8 @@
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
         crossorigin=""
 ></script>
+<script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
 <script src="/static/js/app.js"></script>
 </body>
 </html>

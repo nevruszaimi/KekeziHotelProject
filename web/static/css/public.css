@@ -1,0 +1,188 @@
+/* Stay planning and booking */
+.guest .booking-summary-bar {grid-template-columns:repeat(4,minmax(0,1fr));line-height:1.45;overflow-wrap:anywhere}
+.guest .booking-summary-bar small {margin-bottom:.35rem}
+#summary-total {color:#754825}
+#review-price:not(:empty) {display:block;text-align:right;border-top:1px solid #dbc7ad;padding-top:12px;font-weight:700}
+.guest .booking-grid-2>* {min-width:0}
+.guest .booking-modal-actions {flex-wrap:wrap}
+.guest #booking-submit-btn:disabled {opacity:.55;cursor:not-allowed}
+.guest .plan {padding:clamp(22px,4vw,42px);background:linear-gradient(125deg,#fffdf8,#f7ede0);border:1px solid #dbc7ad}
+.index .plan h2 {font-size:clamp(2rem,4vw,3.1rem);margin:.5rem 0 1rem}
+.plan h3 {font:600 1.18rem var(--font-serif);margin:0 0 .6rem}
+.plan .visit {gap:0;margin:1.6rem 0;border-block:1px solid #d9c4ab}
+.plan .visit div {background:transparent;padding:1.5rem 1.2rem 1.5rem 0;border-radius:0}
+.plan .visit div+div {padding-inline:1.4rem 0;border-left:1px solid #d9c4ab}
+.visit dl {display:grid;grid-template-columns:auto 1fr;gap:.5rem;margin-block:.8rem}
+.visit dd {margin:0;text-align:right;font-weight:600}
+.plan .visit a {display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:44px;text-decoration:none;line-height:1.4}
+.plan .visit a:hover {text-decoration:underline;text-underline-offset:4px}
+.visit a.plan-dates {border-radius:10px;background:#483325;color:#fff;padding:.75rem 1rem}
+.visit a.plan-dates:hover {background:#674731}
+.index .plan .policy {margin:0;color:#574639}
+.story p a {display:inline;margin:0;text-decoration:underline;text-underline-offset:3px}
+.story img,.bazaar {overflow:hidden;border-radius:18px}
+.index .story {align-items:start}
+@media(max-width:700px){
+    .guest .booking-summary-bar {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .plan .visit {grid-template-columns:minmax(0,1fr)}
+    .plan .visit div,.plan .visit div+div {padding:1rem 0;border-left:0}
+    .plan .visit div+div {border-top:1px solid #d9c4ab}
+}
+@media(min-width:941px) and (max-width:1100px){
+    .index .plan .visit {grid-template-columns:1fr 1fr}
+}
+@media(prefers-reduced-motion:no-preference){
+    .index .showcase-slide.is-active .showcase-content p {animation:arrive .48s .12s backwards}
+    .index .showcase-slide.is-active .hero-actions {animation:arrive .5s .2s backwards}
+    .index .story article:nth-of-type(3),.index .story article:last-child {animation-delay:80ms;animation-fill-mode:backwards}
+    .index .story img,.plan .visit a span,.guide-photo img {transition:transform .42s ease}
+    .index .story img:hover {transform:scale(1.012)}
+    .plan .visit a:hover span {transform:translateX(3px)}
+    .place-card:hover img {transform:scale(1.035)}
+    .index .hotel-showcase {box-shadow:0 15px 35px #3924101c}
+}
+/* Public pages only. Keep the original walnut, brass, Lora and DM Sans palette. */
+.guest { --container-max: 1240px; color:#342b24; }
+.guest :is(h1,h2) {font-family:var(--font-serif);letter-spacing:-.035em;line-height:1.14}
+.guest .hero-card h1,.room-detail-info h1 {font-size:clamp(2rem,4vw,3.75rem)}
+.guest :is(.lead,.room-description,.place-card p,.direction-copy) {max-width:65ch;line-height:1.7}
+.guest :focus-visible {outline:3px solid #b37e3e;outline-offset:4px}
+.quick-links {display:flex;align-items:center;gap:clamp(18px,3vw,42px);margin-left:auto;margin-right:22px;font-weight:600;font-size:.92rem}
+.quick-links a {color:inherit;text-decoration:none}
+.is-blended .quick-links {color:white}
+.quick-links .quick-book {border:1px solid currentColor;border-radius:30px;padding:11px 19px}
+.quick-links a:hover,.story a:hover {text-decoration:underline;text-underline-offset:5px}
+.guest .nav-drawer-links a {transition:background-color .18s ease,color .18s ease}
+.guest .nav-drawer-links a {min-height:46px;display:flex;align-items:center}
+/* Let the tallest chapter set the minimum space on short screens. */
+.guest .showcase-stage {display:grid;grid-template-columns:minmax(0,1fr)}
+.guest .showcase-slide {grid-area:1/1;position:relative;height:auto}
+.guest .showcase-content {overflow-wrap:anywhere}
+.guest .showcase-slide.is-active .showcase-bg {opacity:1;will-change:auto}
+.guest .showcase-overlay {background:linear-gradient(90deg,#1e130dde,transparent 94%),linear-gradient(0deg,#1e130d80,transparent 75%)}
+.guest .showcase-content {padding-inline:clamp(74px,8vw,108px);color:white}
+.guest .showcase-content :is(h1,h2) {color:white;font-size:clamp(3rem,6vw,5.7rem);max-width:14ch;margin-block:18px}
+.guest .showcase-content p {max-width:48ch;color:#fff9ef;font-size:clamp(1.05rem,1.5vw,1.24rem);line-height:1.6}
+.chapter,.place-card small {font:700 .76rem/1.6 var(--font-sans);letter-spacing:.18em;text-transform:uppercase;color:#87552e}
+.showcase-content .chapter {color:#ffe6bf}
+.guest .showcase-dot {height:24px;position:relative;background:none;border:none;width:42px;border-radius:0;box-shadow:none}
+.showcase-dot:before {content:"";position:absolute;left:2px;right:2px;top:50%;height:2px;background:#ffffff80}
+.showcase-dot.active:before {background:white}
+.story {display:grid;grid-template-columns:1fr 1fr;column-gap:6%;row-gap:28px;padding-block:clamp(36px,5vw,80px);border-bottom:1px solid #d7caba}
+.story header {grid-column:1/-1;text-align:center;margin-bottom:20px}
+.story h2 {max-width:34ch;margin:16px auto;font-size:clamp(1.85rem,3.6vw,3.25rem);font-weight:600}
+.story article {min-width:0;line-height:1.78}
+.story article:nth-of-type(2) {grid-column:1;grid-row:3}
+.story article:nth-of-type(3) {grid-column:2;grid-row:2}
+.story article strong {display:block;font:600 clamp(1.25rem,2vw,1.55rem)/1.3 var(--font-serif);margin-bottom:.6rem}
+.story a {display:inline-block;color:#774423;font-weight:700;margin-top:16px}
+.story img,.bazaar img,.guide-photo img {display:block;width:100%;aspect-ratio:1.65;object-fit:cover;border-radius:18px;margin-bottom:26px}
+.guest .panel {box-shadow:0 8px 26px #49271108}
+.guest .site-footer {background:#30251f;padding-block:32px}
+.guest .footer-inner {display:flex;flex-wrap:wrap;gap:24px;line-height:1.75}
+.guest .footer-inner,.guest .footer-inner :is(span,address,a) {font-style:normal;color:#fff5e7}
+.guest .footer-inner a {text-decoration:underline;text-underline-offset:4px}
+.guest .main-layout {grid-template-columns:minmax(0,2.3fr) minmax(280px,1fr);align-items:start}
+.rooms .faq-panel {grid-column:1}
+.rooms .side-panel {grid-column:2;grid-row:1}
+.guest .room-card {overflow:hidden;padding:0;gap:0;border-radius:20px}
+.room-thumb-link {position:relative;overflow:hidden}
+.photo-count {position:absolute;bottom:16px;right:16px;z-index:1;padding:10px 14px;background:#251912cf;color:white;border-radius:24px;font-size:.82rem;line-height:1}
+.guest .room-card-thumb {aspect-ratio:1.68;object-fit:cover}
+.guest .room-card-body {padding:clamp(18px,3vw,34px)}
+.guest .room-header {flex-wrap:wrap;gap:12px;align-items:baseline}
+.guest .room-header h2 {font-size:clamp(1.55rem,3vw,2.25rem)}
+.guest .room-rate-note {color:#764826;font-size:1rem;font-weight:700}
+.guest .room-meta {gap:9px;margin-block:20px}
+.guest .room-slideshow-panel {order:-1;min-width:0;padding:12px}
+.guest .slideshow-top {padding:8px}
+.guest .room-slide-item {height:clamp(280px,40vw,540px)}
+.guide-photo {margin:0;position:relative}
+.guide-photo img {margin:0;aspect-ratio:1.92}
+.guide-photo figcaption {position:absolute;bottom:0;left:0;right:0;color:white;background:linear-gradient(transparent,#180f08de);border-radius:0 0 18px 18px;padding:60px 24px 18px}
+.city .guide-location {display:inline-flex;gap:8px;align-items:center;font-weight:600;color:#694123;text-decoration:underline;text-underline-offset:4px;min-height:44px}
+.guest.city .hero-card {background:none;box-shadow:none;border:0;padding:10px 0 24px}
+.city .hero-card h2 {margin-top:24px}
+.city .hero-card .lead {font:500 clamp(1.18rem,2vw,1.5rem)/1.5 var(--font-serif)}
+.city .place-card {border-left:0;border-top:2px solid #b69874;padding:clamp(20px,3vw,36px)}
+.city .guide-photo {overflow:hidden;border-radius:18px}
+.city .guide-photo figcaption {font-size:.8rem;padding:48px 18px 14px;background:linear-gradient(transparent,#20160fee)}
+.city figcaption a {color:white;text-decoration:underline}
+.city .place-card {padding:0;overflow:hidden;display:grid;grid-template-columns:42% minmax(0,1fr);align-items:stretch;border-top:0}
+.city .place-card>div {padding:clamp(22px,3vw,32px)}
+.city .place-card .guide-photo,.city .place-card img {height:100%;border-radius:0;object-fit:cover}
+.city .place-card img {position:absolute;inset:0}
+.city .place-card figcaption {border-radius:0}
+.city[data-guide="tepelene"],[data-place="tepelene"] {--place:#32635e}
+.city[data-guide="zekate-house"],[data-place="zekate-house"] {--place:#79472b}
+.city[data-guide="gjirokaster-castle"],[data-place="gjirokaster-castle"] {--place:#43566a}
+.city .place-card small,.city .guide-location,.city .return-link a {color:var(--place,#814525)}
+.city .guide-tip {border-left:3px solid var(--place,#986233);background:#fffaf3;padding:1.3rem 1.6rem;margin:1.6rem 0}
+.city .hero-card .guide-tip h2 {margin:0;font-size:1.5rem}
+.city .guide-plan {font-size:1.09rem}
+.city .return-link a {font-weight:700;text-decoration:underline}
+.city[data-guide="zekate-house"] .hotel-content>.guide-photo img {aspect-ratio:1.42}
+@media(max-width:660px){
+    .city .place-card {display:block}
+    .city .place-card .guide-photo {height:auto;aspect-ratio:1.6}
+    .city .place-card img {height:100%}
+}
+.city .place-card h2 {margin-top:10px;font-size:1.8rem}
+.city #travel label {min-height:38px}
+@media(min-width:941px){
+    .room_detail .main-layout {grid-template-columns:minmax(0,1.65fr) minmax(360px,1fr)}
+    .room_detail .hotel-content:has(.room-slideshow-panel) {display:contents}
+    .room_detail .room-slideshow-panel {grid-area:1/1/3/2;min-width:0}
+    .room_detail .room-detail-info {grid-column:2;grid-row:1;min-width:0}
+    .room_detail .room-detail-info:only-child {grid-column:auto}
+    .room_detail .room-detail-info h1 {font-size:clamp(2rem,3vw,2.85rem)}
+    .room_detail .room-slide-item {height:clamp(360px,37vw,500px)}
+    .room_detail .room-actions {flex-wrap:wrap}
+    .room_detail .side-panel {position:static;grid-column:2}
+    .rooms .main-layout {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .rooms .hotel-content {display:contents}
+    .rooms .faq-panel {grid-column:1/-1}
+    .rooms .room-card {height:100%}
+    .rooms .room-card-body {display:flex;flex-direction:column;flex:1}
+    .rooms .room-actions {margin-top:auto}
+    .rooms .side-panel {position:static}
+}
+@media(max-width:940px){
+    .guest .main-layout {grid-template-columns:minmax(0,1fr)}
+    .guest .side-panel {position:static;grid-area:auto}
+    .guest .header-inner {gap:10px}
+}
+@media(max-width:768px){
+    .quick-links {margin-right:0;font-size:.8rem}
+    .quick-links a:not(.quick-book) {display:none}
+    .quick-links .quick-book {padding:10px;white-space:nowrap}
+    .guest .header-inner {padding-inline:14px}
+    .guest .header-inner .brand-logo-img {max-width:29vw;object-fit:contain}
+    .guest .showcase-stage {min-height:max(100svh,620px)}
+    .guest .showcase-slide {align-items:flex-end}
+    .guest .showcase-content {padding:92px 22px 88px}
+    .guest .showcase-content :is(h1,h2) {font-size:clamp(2.2rem,9.6vw,3.8rem)}
+    .guest .showcase-content p {font-size:1rem}
+    .guest .showcase-overlay {background:linear-gradient(0deg,#21150ff5 0%,#21150fbf 48%,#21150f12 95%)}
+    .story {display:flex;flex-direction:column;gap:24px}
+    .story header {text-align:left;margin:0}
+    .story img,.guide-photo img {aspect-ratio:1.22}
+    .guest .room-card-thumb {aspect-ratio:1.25}
+    .guest .room-slide-item {height:clamp(230px,69vw,390px)}
+    .guest .room-actions {display:grid;grid-template-columns:1fr}
+    .guest .room-actions>* {min-height:46px}
+    .guest .footer-inner {align-items:start;flex-direction:column;overflow-wrap:anywhere}
+    .guest .booking-grid-2 {grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:no-preference){
+    html:has(body.guest) {scroll-behavior:smooth;scroll-padding-top:90px}
+    .guest .room-card-thumb {transition:transform .45s ease}
+    .guest .room-thumb-link:hover img {transform:scale(1.035)}
+    .guest .entered {animation:arrive .42s ease-out}
+    @keyframes arrive {from{opacity:.45;transform:translateY(10px)}}
+    .guest :is(.btn-primary,.quick-book,.btn-outline):active {transform:scale(.98)}
+}
+@media(prefers-reduced-motion:reduce){
+    html:has(body.guest),.guest * {scroll-behavior:auto!important}
+    .guest .hotel-showcase,.guest .room-card:hover,.guest .place-card:hover {transform:none}
+}

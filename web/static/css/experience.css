@@ -1,0 +1,10 @@
+.visit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem;margin:1.25rem 0}
+.visit div{background:#f8f4ed;color:#433831;border-radius:14px;padding:1rem;overflow-wrap:anywhere}
+.visit strong,.visit a{display:block;margin-bottom:.4rem;color:#714526}
+.visit a{text-decoration:underline;text-underline-offset:4px}
+.policy{white-space:pre-line;overflow-wrap:anywhere;line-height:1.7}
+.room-card-body p,.panel p{line-height:1.65}
+.room-card-thumb{aspect-ratio:3/2;object-fit:cover}
+h1,h2{text-wrap:balance;overflow-wrap:anywhere}
+@media(max-width:700px){input,select,textarea{font-size:16px!important}button,.btn-outline{min-height:44px}.panel{min-width:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

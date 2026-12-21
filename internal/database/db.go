@@ -1,8 +1,6 @@
 package database
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"strings"
@@ -12,17 +10,22 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 const DefaultHostEmail = "nevruszaimi11@gmail.com"
 
-func Connect() (*gorm.DB, error) {
+func DSN() string {
 	dsn := os.Getenv("DATABASE_URL")
 	if strings.TrimSpace(dsn) == "" {
 		dsn = "host=localhost user=postgres password=postgres dbname=kekezi_hotel port=5432 sslmode=disable TimeZone=Europe/Tirane"
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	return dsn
+}
+
+func Connect() (*gorm.DB, error) {
+	db, err := gorm.Open(postgres.Open(DSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		return nil, fmt.Errorf("connect postgres: %w", err)
 	}
@@ -36,6 +39,7 @@ func Connect() (*gorm.DB, error) {
 		&models.Booking{},
 		&models.AvailabilityBlock{},
 		&models.ArrivalState{},
+		&models.Hotel{}, &models.Verification{}, &models.BookingEvent{}, &models.ReservationMail{}, &models.PushSubscription{}, &models.PushDelivery{},
 	); err != nil {
 		return nil, fmt.Errorf("migrate tables: %w", err)
 	}
@@ -60,7 +64,7 @@ func seedDefaultData(db *gorm.DB) error {
 	if err == gorm.ErrRecordNotFound {
 		password := envPassword
 		if password == "" {
-			password = randomSecret()
+			return fmt.Errorf("set HOST_PASSWORD to provision the initial host")
 		}
 
 		hash, hashErr := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -80,21 +84,8 @@ func seedDefaultData(db *gorm.DB) error {
 	} else if err != nil {
 		return err
 	} else {
-		updates := map[string]any{}
 		if host.Role != models.RoleHost {
-			updates["role"] = models.RoleHost
-		}
-		if envPassword != "" {
-			hash, hashErr := bcrypt.GenerateFromPassword([]byte(envPassword), bcrypt.DefaultCost)
-			if hashErr != nil {
-				return hashErr
-			}
-			updates["password_hash"] = string(hash)
-		}
-		if len(updates) > 0 {
-			if err := db.Model(&host).Updates(updates).Error; err != nil {
-				return err
-			}
+			return fmt.Errorf("HOST_EMAIL belongs to a customer; configure a separate host account")
 		}
 	}
 
@@ -103,12 +94,4 @@ func seedDefaultData(db *gorm.DB) error {
 	}
 
 	return nil
-}
-
-func randomSecret() string {
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		return "ChangeMeHostPass123!"
-	}
-	return hex.EncodeToString(buf)
 }
