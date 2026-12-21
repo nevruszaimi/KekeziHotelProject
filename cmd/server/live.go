@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -19,13 +20,16 @@ import (
 // newest invalidation because each update reads an authoritative snapshot.
 type inventoryFeed struct {
 	mu      sync.Mutex
-	clients map[chan struct{}]struct{}
+	clients map[chan struct{}]string
 }
 
-func (f *inventoryFeed) signal() {
+func (f *inventoryFeed) signal(owner string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for ch := range f.clients {
+	for ch, customer := range f.clients {
+		if customer != "" && owner != "*" && customer != owner {
+			continue
+		}
 		select {
 		case ch <- struct{}{}:
 		default:
@@ -39,10 +43,10 @@ func (f *inventoryFeed) listen(ctx context.Context) {
 		if err == nil {
 			_, err = conn.Exec(ctx, "LISTEN kekezi_inventory")
 			if err == nil {
-				f.signal() // recover commits missed while disconnected
+				f.signal("*") // recover commits missed while disconnected
 				for {
 					wait, cancel := context.WithTimeout(ctx, 30*time.Second)
-					_, err = conn.WaitForNotification(wait)
+					notification, err := conn.WaitForNotification(wait)
 					cancel()
 					if err != nil {
 						if ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {
@@ -56,7 +60,7 @@ func (f *inventoryFeed) listen(ctx context.Context) {
 						}
 						continue
 					}
-					f.signal()
+					f.signal(notification.Payload)
 				}
 			}
 			conn.Close(ctx)
@@ -70,17 +74,26 @@ func (f *inventoryFeed) listen(ctx context.Context) {
 	}
 }
 
-func (f *inventoryFeed) stream(m *auth.Manager) http.HandlerFunc {
+func (f *inventoryFeed) stream(m *auth.Manager, role models.UserRole) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		initial, ok := m.ReadSession(r)
+		if !ok || initial.Role != role {
+			http.Error(w, "Sign in required", http.StatusForbidden)
+			return
+		}
+		owner := ""
+		if role == models.RoleCustomer {
+			owner = strconv.FormatUint(uint64(initial.UserID), 10)
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("X-Accel-Buffering", "no")
 		rc := http.NewResponseController(w)
 		ch := make(chan struct{}, 1)
 		f.mu.Lock()
 		if f.clients == nil {
-			f.clients = make(map[chan struct{}]struct{})
+			f.clients = make(map[chan struct{}]string)
 		}
-		f.clients[ch] = struct{}{}
+		f.clients[ch] = owner
 		ch <- struct{}{}
 		f.mu.Unlock()
 		defer func() { f.mu.Lock(); delete(f.clients, ch); f.mu.Unlock() }()
@@ -96,7 +109,7 @@ func (f *inventoryFeed) stream(m *auth.Manager) http.HandlerFunc {
 			case <-tick.C:
 				frame = ": keepalive\n\n"
 			}
-			if sess, ok := m.ReadSession(r); !ok || sess.Role != models.RoleHost {
+			if sess, ok := m.ReadSession(r); !ok || sess.Role != role || sess.UserID != initial.UserID {
 				return
 			}
 			_ = rc.SetWriteDeadline(time.Now().Add(10 * time.Second))

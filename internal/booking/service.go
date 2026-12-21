@@ -153,6 +153,23 @@ func (s *Service) normalizeDate(t time.Time) time.Time {
 }
 
 func (s *Service) UpdateBookingStatus(bookingID uint, nextStatus string) error {
+	return s.updateBookingStatus(bookingID, nextStatus, 0)
+}
+
+// Only the host handler can choose a status. The customer path is owner-scoped
+// before taking a room lock and rechecks ownership with the booking locked.
+func (s *Service) CancelOwnBooking(bookingID, userID uint) error {
+	if userID == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return s.updateBookingStatus(bookingID, "cancelled", userID)
+}
+
+func (s *Service) CanCustomerCancel(b models.Booking) bool {
+	return (b.Status == "accepted" || b.Status == "confirmed") && !s.pastCheckIn(b.CheckIn, time.Now())
+}
+
+func (s *Service) updateBookingStatus(bookingID uint, nextStatus string, owner uint) error {
 	status := strings.ToLower(strings.TrimSpace(nextStatus))
 	switch status {
 	case "accepted", "declined", "cancelled":
@@ -163,7 +180,11 @@ func (s *Service) UpdateBookingStatus(bookingID uint, nextStatus string) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		// Resolve the parent without locking the child first. Re-read after waiting.
 		var ref models.Booking
-		if err := tx.Select("room_id").First(&ref, bookingID).Error; err != nil {
+		query := tx.Select("room_id")
+		if owner != 0 {
+			query = query.Where("user_id=?", owner)
+		}
+		if err := query.First(&ref, bookingID).Error; err != nil {
 			return err
 		}
 		room, err := lockRoom(tx, ref.RoomID)
@@ -174,8 +195,14 @@ func (s *Service) UpdateBookingStatus(bookingID uint, nextStatus string) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("room_id = ?", ref.RoomID).First(&b, bookingID).Error; err != nil {
 			return err
 		}
+		if owner != 0 && b.UserID != owner {
+			return gorm.ErrRecordNotFound
+		}
 		if b.Status == status {
 			return nil
+		}
+		if owner != 0 && !s.CanCustomerCancel(b) {
+			return ErrTransition
 		}
 		if b.ExpiresAt != nil && !time.Now().Before(*b.ExpiresAt) {
 			return ErrTransition

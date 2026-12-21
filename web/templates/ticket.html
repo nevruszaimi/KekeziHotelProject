@@ -52,7 +52,7 @@
         {{if .IsHost}}
         <a href="/host">Dashboard</a>
         {{else}}
-        <a href="/my-stay">My Reservation</a>
+        <a href="/my-stay">My Reservations</a>
         {{end}}
         <form method="POST" action="/logout" class="drawer-logout-form">
             <button type="submit">Logout</button>
@@ -66,11 +66,11 @@
 <main class="container stay-page">
     <header class="stay-page-head">
         <span class="badge">{{.Hotel.Name}} &middot; Gjirokast&euml;r</span>
-        <h1>Reservation Request</h1>
+        <h1>Reservation #{{.Booking.ID}}</h1>
         <p class="stay-subtitle">Thank you for booking with us. Your stay details are listed below.</p>
     </header>
 
-    <article class="stay-card">
+    <article class="stay-card" id="reservations">
         <div class="stay-card-top">
             <h2>{{.Room.Name}}</h2>
             <span class="stay-status status-{{.Booking.Status}}">{{.Booking.Status}}</span>
@@ -134,5 +134,6 @@
 </footer>
 
 <script src="/static/js/app.js"></script>
+{{if not .IsHost}}<script src="/static/js/reservations.js"></script>{{end}}
 </body>
 </html>

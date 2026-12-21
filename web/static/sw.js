@@ -22,6 +22,12 @@ self.addEventListener("fetch", event => {
     }
 });
 // Persist only the highest event number per stay, never guest data.
+async function reportPush(stage){
+    try{
+        const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+        for(const client of windows)if(new URL(client.url).pathname==="/host")client.postMessage({type:"hotel-push",stage});
+    }catch{ /* Reporting is optional for a closed PWA. */ }
+}
 let showing=Promise.resolve();
 self.addEventListener("push", event => {
     showing=showing.catch(()=>{}).then(async()=>{
@@ -30,14 +36,18 @@ self.addEventListener("push", event => {
         const path=/^\/host#stay-\d+$/.test(data.url)?data.url:"/host";
         const key="/push-receipts/"+path.split("#")[1];
         const cache=await caches.open("kekezi-receipts").catch(()=>null);
-        const prior=await cache?.match(key);
+        const prior=await cache?.match(key).catch(()=>null);
         const tracked=Number.isSafeInteger(data.eventId)&&path!=="/host";
-        if(tracked && prior && Number(await prior.text())>=data.eventId)return;
+        if(tracked && prior && Number(await prior.text().catch(()=>""))>=data.eventId)return reportPush("duplicate");
         await self.registration.showNotification("Kekezi Hotel",{
             body:data.body||"Open the dashboard for an update.",
             tag:path,icon:assets[1],data:path
         });
-        if(tracked)await cache?.put(key,new Response(String(data.eventId)));
+        if(tracked)await cache?.put(key,new Response(String(data.eventId))).catch(()=>{});
+        await reportPush("shown");
+    }).catch(async()=>{
+        await reportPush("failed");
+        console.warn("Hotel notification display failed");
     });
     event.waitUntil(showing);
 });
@@ -45,9 +55,10 @@ self.addEventListener("pushsubscriptionchange",event=>{
     event.waitUntil((async()=>{
         const sub=event.newSubscription || await self.registration.pushManager.subscribe(event.oldSubscription.options);
         const save=(method,value)=>fetch("/host/subscription",{method,redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify(value)});
-        if((await save("POST",sub)).ok && event.oldSubscription && event.oldSubscription.endpoint!==sub.endpoint)
+        if((await save("POST",sub)).status!==204)throw Error();
+        if(event.oldSubscription && event.oldSubscription.endpoint!==sub.endpoint)
             await save("DELETE",event.oldSubscription);
-    })());
+    })().catch(()=>reportPush("renewal")));
 });
 self.addEventListener("notificationclick", event => {
     event.notification.close();

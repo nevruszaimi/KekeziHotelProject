@@ -186,52 +186,121 @@
     }
     else connection.textContent="Live updates require a browser with EventSource.";
     async function setup(){
-        const button=$("subscribe"), status=$("device-status");
-        if(!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) {
-            status.textContent="Push is unavailable here. Check HTTPS and installation.";return;
+        const button=$("subscribe"), test=$("test-push"), status=$("device-status"), delivery=$("delivery-status");
+        if(!isSecureContext || !("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)){
+            status.textContent="Web Push unavailable. Use HTTPS and a supported browser. On iPhone, open the installed Home Screen app.";
+            return;
         }
-        const reg=await navigator.serviceWorker.ready;
-        let sub=await reg.pushManager.getSubscription();
-        async function save(candidate,remove=false){
-            const res=await fetch("/host/subscription",{method:remove?"DELETE":"POST",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify(candidate)});
-            if(res.status!==204)throw Error("Server did not confirm the subscription change.");
+        const reg=await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((_,reject)=>setTimeout(()=>reject(Error()),12000))
+        ]);
+        if(!reg.active || new URL(reg.scope).pathname!=="/"){
+            status.textContent="The hotel service worker is not active at the site root.";
+            return;
         }
-        function show(){
-            button.disabled=!sub&&!desk.dataset.key;
-            button.textContent=sub?"Disable notifications":"Enable notifications";
-            status.textContent=sub?"Device subscribed.":desk.dataset.key?"Enable to receive reservation updates.":"Server push keys are not configured.";
+        const key=desk.dataset.key;
+        let sub, registered=false, busy=false;
+        function controls(){
+            button.disabled=busy||(!key&&!sub);
+            button.textContent=(registered || (sub && !key)) ? "Disable notifications" : sub ? "Retry registration" : "Enable notifications";
+            test.disabled=busy||!registered;
         }
-        show();
-        if(sub && desk.dataset.key){
-            button.disabled=true;
-            const current=sub.options?.applicationServerKey;
-            if(current && btoa(String.fromCharCode(...new Uint8Array(current))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")!==desk.dataset.key){
-                status.textContent="The server key changed. Disable notifications and enable them again.";
-            }else{
-                try{await save(sub);}
-                catch{status.textContent="Device renewal failed. Reconnect or disable and enable notifications.";}
-            }
-            button.disabled=false;
+        function sameKey(subscription){
+            const current=subscription?.options?.applicationServerKey;
+            return !current || btoa(String.fromCharCode(...new Uint8Array(current))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")===key;
         }
-        button.onclick=async()=>{
-            button.disabled=true;
-            const remove=!!sub;
-            let candidate=sub;
-            try {
-                if(!sub){
-                    if(await Notification.requestPermission()!=="granted") throw Error("Notifications need browser permission.");
-                    const key=desk.dataset.key.replaceAll("-","+").replaceAll("_","/");
-                    candidate=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key),c=>c.charCodeAt(0))});
+        async function request(path,method,value){
+            return fetch("/host/subscription"+path,{method,redirect:"error",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify(value),signal:AbortSignal.timeout(15000)});
+        }
+        async function remove(){
+            const res=await request("","DELETE",{endpoint:sub.endpoint});
+            if(res.status!==204)throw Error();
+            registered=false;
+            await sub.unsubscribe();
+            sub=null;
+        }
+        async function reconcile(action="check"){
+            if(busy)return;
+            busy=true;
+            registered=false;
+            controls();
+            status.textContent="Checking browser and server registration…";
+            try{
+                // Prompt only during a direct user gesture, before any network requests.
+                if(action==="enable" && Notification.permission==="default")await Notification.requestPermission();
+                sub=await reg.pushManager.getSubscription();
+                if(action==="disable"){
+                    if(sub)await remove();
+                    status.textContent="Notifications disabled on this device.";
+                    return;
                 }
-                await save(candidate,remove);
-                if(remove) await candidate.unsubscribe();
-                sub=remove?null:candidate;
-                show();
-            }catch(e){
-                if(!remove&&candidate) await candidate.unsubscribe();
-                button.disabled=false;status.textContent=e.message;
-            }
+                if(!key){
+                    status.textContent="Server push configuration unavailable. This device cannot receive updates.";
+                    return;
+                }
+                if(Notification.permission!=="granted"){
+                    status.textContent=Notification.permission==="denied"?"Notifications blocked. Allow them in browser or device settings.":"Enable notifications to register this device.";
+                    return;
+                }
+                if(sub && (!sameKey(sub)||(sub.expirationTime && sub.expirationTime<=Date.now()))){
+                    if(action!=="enable"){
+                        status.textContent="The device subscription expired or its server key changed. Retry registration.";
+                        return;
+                    }
+                    await remove();
+                }
+                if(!sub && action==="enable"){
+                    const bytes=Uint8Array.from(atob(key.replaceAll("-","+").replaceAll("_","/")),c=>c.charCodeAt(0));
+                    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+                }
+                if(!sub){
+                    status.textContent="Permission granted. Enable notifications to register this device.";
+                    return;
+                }
+                const res=await request("","POST",sub);
+                if(res.status!==204){
+                    status.textContent="Server registration failed (HTTP "+res.status+"). Check the server logs and retry.";
+                    return;
+                }
+                registered=true;
+                status.textContent="Device subscribed. Server registration confirmed.";
+            }catch{
+                status.textContent="Registration unconfirmed. Check sign-in, connection and notification permissions.";
+            }finally{busy=false;controls();}
+        }
+        button.onclick=()=>reconcile((registered || (sub && !key)) ? "disable" : "enable");
+        test.onclick=async()=>{
+            if(!registered||busy)return;
+            busy=true;controls();
+            delivery.textContent="Sending test…";
+            try{
+                const res=await request("/test","POST",{endpoint:sub.endpoint});
+                if(res.status===410 || res.status===404){
+                    registered=false;
+                    status.textContent="Device expired or missing on the server. Register it again.";
+                    if(res.status===410){await sub.unsubscribe();sub=null;}
+                }
+                if(!res.ok)delivery.textContent="Test failed (HTTP "+res.status+"). Check the provider status in server logs.";
+                else if(delivery.textContent==="Sending test…")delivery.textContent="Provider accepted the test. Waiting for browser confirmation.";
+            }catch{delivery.textContent="Could not confirm test delivery. Check sign-in and connectivity.";}
+            finally{busy=false;controls();}
         };
+        navigator.serviceWorker.addEventListener("message",event=>{
+            const stages={
+                shown:"Browser confirmed notification display.",
+                failed:"Browser received a push but could not display it. Check device permissions.",
+                duplicate:"Browser suppressed a duplicate or older reservation alert.",
+                renewal:"Device renewal needs confirmation. Retry registration."
+            };
+            if(event.data?.type!=="hotel-push"||!Object.hasOwn(stages,event.data.stage))return;
+            delivery.textContent=stages[event.data.stage];
+            if(event.data.stage==="renewal"){registered=false;controls();}
+        });
+        window.addEventListener("online",()=>reconcile());
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)reconcile();});
+        await reconcile();
     }
     setup().catch(()=>{$("device-status").textContent="Check installation and browser permissions.";});
 })();

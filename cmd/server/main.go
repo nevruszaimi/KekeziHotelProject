@@ -53,6 +53,7 @@ type HostPageData struct {
 	History    map[uint][]models.BookingEvent
 	Recent     []models.BookingEvent
 	PushKey    string
+	PushStatus string
 	Failed     int64
 	MailFailed int64
 	NavPageData
@@ -73,10 +74,11 @@ type TicketPageData struct {
 }
 
 type MyStayItem struct {
-	Booking  models.Booking
-	Room     models.Room
-	CheckIn  string
-	CheckOut string
+	CanCancel bool
+	Booking   models.Booking
+	Room      models.Room
+	CheckIn   string
+	CheckOut  string
 }
 
 type MyStayPageData struct {
@@ -280,7 +282,8 @@ func main() {
 	go notifications.Start(context.Background())
 	var feed inventoryFeed
 	go feed.listen(context.Background())
-	mux.HandleFunc("GET /host/events", requireHost(feed.stream(authMgr)))
+	mux.HandleFunc("GET /host/events", requireHost(feed.stream(authMgr, models.RoleHost)))
+	mux.HandleFunc("GET /my-stay/events", feed.stream(authMgr, models.RoleCustomer))
 	go bookingSvc.StartReservationMail(context.Background())
 	for _, route := range []string{"POST /host/subscription", "DELETE /host/subscription"} {
 		mux.HandleFunc(route, requireHost(func(w http.ResponseWriter, r *http.Request) {
@@ -292,6 +295,18 @@ func main() {
 			notifications.Manage(w, r, sess.UserID)
 		}))
 	}
+	mux.HandleFunc("POST /host/subscription/test", requireHost(func(w http.ResponseWriter, r *http.Request) {
+		session, ok := authMgr.ReadSession(r)
+		if !ok || session.Role != models.RoleHost {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		if !auth.Allow(r, "push-test", 6) {
+			http.Error(w, "Try again later", 429)
+			return
+		}
+		notifications.TestDevice(w, r, session.UserID)
+	}))
 	mux.HandleFunc("GET /private/calendar/{token}", syncer.Export)
 	mux.HandleFunc("POST /host/sync/{id}", requireHost(func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseUint(r.PathValue("id"), 10, 32)
@@ -343,7 +358,7 @@ func main() {
 		for i := range rooms {
 			booking.HydrateRoomPresentation(&rooms[i])
 		}
-		renderTemplate(w, r, "host.html", HostPageData{History: history, Recent: recent, PushKey: key, Failed: failed, MailFailed: mailFailed,
+		renderTemplate(w, r, "host.html", HostPageData{History: history, Recent: recent, PushKey: key, PushStatus: notifications.WorkerStatus(), Failed: failed, MailFailed: mailFailed,
 			NavPageData: buildNavData(r),
 			HostEmail:   hostEmail, Calendars: syncer.Status(),
 			Rooms:    rooms,
@@ -445,10 +460,11 @@ func main() {
 		items := make([]MyStayItem, 0, len(bookings))
 		for _, bk := range bookings {
 			items = append(items, MyStayItem{
-				Booking:  bk,
-				Room:     roomByID[bk.RoomID],
-				CheckIn:  bk.CheckIn.Format("2006-01-02"),
-				CheckOut: bk.CheckOut.Format("2006-01-02"),
+				CanCancel: sess.Role == models.RoleCustomer && bookingSvc.CanCustomerCancel(bk),
+				Booking:   bk,
+				Room:      roomByID[bk.RoomID],
+				CheckIn:   bk.CheckIn.Format("2006-01-02"),
+				CheckOut:  bk.CheckOut.Format("2006-01-02"),
 			})
 		}
 
@@ -466,6 +482,23 @@ func main() {
 		return uint(id64), true
 	}
 
+	mux.HandleFunc("POST /my-stay/{id}/cancel", func(w http.ResponseWriter, r *http.Request) {
+		sess, ok := authMgr.ReadSession(r)
+		if !ok || sess.Role != models.RoleCustomer {
+			http.Error(w, "Customer sign-in required", 403)
+			return
+		}
+		id, ok := parseBookingID(r)
+		if !ok {
+			http.Error(w, "Invalid reservation", 400)
+			return
+		}
+		if err := bookingSvc.CancelOwnBooking(id, sess.UserID); err != nil {
+			inventoryError(w, err)
+			return
+		}
+		http.Redirect(w, r, "/my-stay", 303)
+	})
 	mux.HandleFunc("POST /host/bookings/{id}/accept", requireHost(func(w http.ResponseWriter, r *http.Request) {
 		id, ok := parseBookingID(r)
 		if !ok {

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Reservation — {{.Hotel.Name}}</title>
+    <title>My Reservations — {{.Hotel.Name}}</title>
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/rooms.css" />
     <meta name="theme-color" content="#3a2c22">
@@ -41,7 +41,7 @@
         {{if .IsHost}}
         <a href="/host">Dashboard</a>
         {{else}}
-        <a href="/my-stay" class="active">My Reservation</a>
+        <a href="/my-stay" class="active">My Reservations</a>
         {{end}}
         <form method="POST" action="/logout" class="drawer-logout-form">
             <button type="submit">Logout</button>
@@ -58,9 +58,11 @@
         <h1>My Reservations</h1>
     </header>
 
-    <div class="stay-list">
+    <p id="stay-feedback" class="stay-note" role="status"></p>
+    <div class="stay-list" id="reservations">
         {{range .Items}}
-        <article class="stay-card">
+        <article class="stay-card" id="reservation-{{.Booking.ID}}">
+            <strong class="stay-label">Reservation #{{.Booking.ID}}</strong>
             <div class="stay-card-top">
                 <h2>{{if .Room.Name}}{{.Room.Name}}{{else}}Room #{{.Booking.RoomID}}{{end}}</h2>
                 <span class="stay-status status-{{.Booking.Status}}">{{.Booking.Status}}</span>
@@ -81,11 +83,11 @@
                 </div>
             </div>
 
-            {{with .Booking.StayPrice}}<p class="stay-note"><strong>{{.}}</strong></p>{{end}}
+            <p class="stay-note">{{with .Booking.StayPrice}}<strong>{{.}}</strong>{{else}}Total unavailable · Contact the hotel for your agreed rate.{{end}}</p>
             <div class="stay-card-foot">
                 <p class="stay-note">
                     {{if or (eq .Booking.Status "accepted") (eq .Booking.Status "confirmed")}}
-                    Confirmed &middot; Check-in {{.Hotel.CheckIn}}
+                    Confirmed &middot; Check-in {{$.Hotel.CheckIn}}
                     {{else if eq .Booking.Status "declined"}}
                     Request declined by the host.
                     {{else if eq .Booking.Status "cancelled"}}
@@ -98,6 +100,9 @@
                 </p>
 
                 <div class="stay-actions">
+                    {{if .CanCancel}}<form method="post" action="/my-stay/{{.Booking.ID}}/cancel">
+                        <button type="submit" class="btn-outline btn-sm">Cancel reservation</button>
+                    </form>{{end}}
                     {{if .Room.Slug}}<a href="/rooms/{{.Room.Slug}}" class="btn-outline btn-sm">View Room</a>{{end}}
                     {{if .Booking.TicketToken}}<a href="/ticket/{{.Booking.TicketToken}}" class="btn-primary btn-sm">View Details</a>{{end}}
                 </div>
@@ -127,5 +132,6 @@
 </footer>
 
 <script src="/static/js/app.js"></script>
+{{if not .IsHost}}<script src="/static/js/reservations.js"></script>{{end}}
 </body>
 </html>

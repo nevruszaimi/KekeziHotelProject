@@ -73,7 +73,7 @@
 <header class="desk-title"><div><span class="badge" id="local-day">Gjirokastër</span><h1>{{.Hotel.Name}}</h1></div><a href="#calendar" class="btn-outline">View calendar</a></header>
 {{range .Calendars}}{{if .Problem}}<a class="warning" href="#calendars">{{.Listing}} · {{.Problem}}</a>{{end}}{{end}}
 <div id="delivery-warnings">
-{{if .MailFailed}}<p class="warning">{{.MailFailed}} reservation emails exhausted retries. Check SMTP delivery.</p>{{end}}
+{{if .MailFailed}}<p class="warning">{{.MailFailed}} reservation emails exhausted retries. Check email delivery.</p>{{end}}
 {{if .Failed}}<p class="warning">{{.Failed}} device notifications exhausted retries. Check subscription and server settings.</p>{{end}}</div>
 <div id="numbers" class="metrics"></div>
         <div class="stats-grid">
@@ -227,7 +227,11 @@
 <div><section class="panel"><h2>This device</h2>
 <p>Signed in as {{.HostEmail}}</p><p>On iPhone or iPad, use Share → Add to Home Screen, then open the app to enable alerts.</p>
 <button id="install" class="btn-outline" hidden>Install Kekezi</button>
-<button id="subscribe" class="btn-primary" disabled>Enable notifications</button><p id="device-status" role="status"></p></section>
+<p id="worker-status">{{.PushStatus}}</p>
+<button id="subscribe" class="btn-primary" disabled>Enable notifications</button>
+<button id="test-push" class="btn-outline" disabled>Send test notification</button>
+<p id="device-status" role="status">Checking device registration…</p>
+<p id="delivery-status" role="status"></p></section>
 <aside id="calendars">
  <div class="direction-box">
  <h2>Booking.com calendars</h2>

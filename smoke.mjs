@@ -81,7 +81,7 @@ try {
     container=run('docker','run','--pull=never','--rm','-d','--tmpfs','/var/lib/postgresql/data','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+password,'postgres:16');
     const dbPort=run('docker','port',container,'5432/tcp').match(/^127\.0\.0\.1:(\d+)$/)[1];
     await waitFor(()=>run('docker','exec',container,'pg_isready','-h',localhost,'-U','postgres').includes('accepting connections'));
-    const env={...process.env,PUBLIC_URL:base,SMTP_ADDR:localhost+':'+smtp.address().port,SMTP_USER:'mail@example.test',SMTP_PASSWORD:smtpPassword,SMTP_FROM:'mail@example.test',SMTP_FROM_NAME:'Hotel SS KEKEZI',VAPID_SUBJECT:'host@example.test',VAPID_PUBLIC_KEY:testVapid?process.env.VAPID_PUBLIC_KEY:'',VAPID_PRIVATE_KEY:testVapid?process.env.VAPID_PRIVATE_KEY:'',DATABASE_URL:'host=127.0.0.1 port='+dbPort+' user=postgres password='+password+' dbname=postgres sslmode=disable TimeZone=Europe/Tirane',
+    const env={...process.env,BREVO_API_KEY:'',PUBLIC_URL:base,SMTP_ADDR:localhost+':'+smtp.address().port,SMTP_USER:'mail@example.test',SMTP_PASSWORD:smtpPassword,SMTP_FROM:'mail@example.test',SMTP_FROM_NAME:'Hotel SS KEKEZI',VAPID_SUBJECT:'host@example.test',VAPID_PUBLIC_KEY:testVapid?process.env.VAPID_PUBLIC_KEY:'',VAPID_PRIVATE_KEY:testVapid?process.env.VAPID_PRIVATE_KEY:'',DATABASE_URL:'host=127.0.0.1 port='+dbPort+' user=postgres password='+password+' dbname=postgres sslmode=disable TimeZone=Europe/Tirane',
         HOST_EMAIL:'host@example.test',HOST_PASSWORD:password,SESSION_SECRET:secret(),BIND_ADDRESS:localhost,PORT:String(port),COOKIE_SECURE:'false',
         KEKEZI_CALENDARS:JSON.stringify([{RoomID:1,Listing:'Unit one',Token:token}]),BOOKING_ICS_FEEDS:''};
     server=spawn(binary,[],{env,windowsHide:true,stdio:'inherit'});
@@ -201,7 +201,21 @@ try {
     const blocked={slug,check_in:'2099-01-01',check_out:'2099-01-03',guests:1,guest_phone:'555',guest_name:'Test Guest',guest_email:'rollback@example.test',password,confirm_password:password};
     await request('/api/reservations',409,JSON.stringify(blocked));
     await request('/api/reservations',422,JSON.stringify({...blocked,password:'',confirm_password:''}));
-    await request('/my-stay',200,null,guest);
+    await request('/my-stay',303);
+    await request('/my-stay/events',403);
+    await request('/my-stay/events',403,null,host);
+    await request('/my-stay',200,null,host);
+    const ownPage=async cookie=>(await request('/my-stay',200,null,cookie)).text();
+    assert.ok((await ownPage(guest)).includes(b.ticket_url));
+    assert.ok(!(await ownPage(second)).includes(b.ticket_url));
+    const cancelOwn=(cookie,status)=>request('/my-stay/'+b.id+'/cancel',status,new URLSearchParams({status:'accepted'}),cookie);
+    await cancelOwn('',403);
+    await cancelOwn(host,403);
+    await cancelOwn(second,404);
+    await cancelOwn(guest,409);
+    await request('/my-stay/'+b.id+'/accept',405,new URLSearchParams(),guest);
+    await request('/host/bookings/'+b.id+'/accept',303,new URLSearchParams(),guest);
+    await request('/host/subscription/test',303,'{}',guest);
     assert.match(await (await request('/host',200,null,host)).text(),/Quiet room/);
     await request('/host/rooms/'+slug+'/edit',200,null,host);
     await request('/host/blocks',400,new URLSearchParams({room_id:1,start_date:'bad',end_date:'bad'}),host);
@@ -212,6 +226,11 @@ try {
     assert.doesNotMatch(feed,/Quiet room|example.test|KEK-/);
     for(const [action,status] of [['accept',303],['decline',409],['cancel',303],['cancel',303],['accept',409]]){
         await request('/host/bookings/'+b.id+'/'+action,status,new URLSearchParams(),host);
+        if(action==="accept" && status===303){
+            const accepted=await ownPage(guest);
+            for(const term of ["Reservation #"+b.id,"status-accepted",b.ticket_url,"/my-stay/"+b.id+"/cancel","120.00 total"])assert.ok(accepted.includes(term),term);
+            await cancelOwn(second,404);
+        }
         if(status===303 && (action==='accept'||action==='cancel') && !devices.done){
             await both();
             if(action==='cancel')devices.done=true;
@@ -425,6 +444,20 @@ try {
         await waitFor(()=>js('location.pathname.startsWith("/ticket/") && document.readyState==="complete"'));
         assert.ok(await js('document.body.innerText.toLowerCase().includes("pending")'));
         assert.ok(await js("document.body.innerText.includes("+JSON.stringify(quoted+" total")+")"));
+        const guestID=Number(sql("SELECT b.id FROM bookings b JOIN users u ON b.user_id=u.id WHERE u.email='browser@example.test'"));
+        await call('Page.navigate',{url:base+'/my-stay'});
+        await waitFor(()=>js('!!document.querySelector("#reservation-'+guestID+' .status-pending")'));
+        await js("window.guestPanel=true");
+        await request('/host/bookings/'+guestID+'/accept',303,new URLSearchParams(),host);
+        await waitFor(()=>js('window.guestPanel && !!document.querySelector("#reservation-'+guestID+' .status-accepted")'));
+        for(const width of [1366,375]){
+            await call('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:width<500});
+            assert.ok(await js('document.documentElement.scrollWidth<=innerWidth+1 && document.querySelector(".stay-actions button").getBoundingClientRect().right<=innerWidth'));
+        }
+        await js('window.confirm=()=>true;document.querySelector(".stay-actions button").click()');
+        await waitFor(()=>js('window.guestPanel && !!document.querySelector("#reservation-'+guestID+' .status-cancelled")'));
+        assert.equal(sql("SELECT count(*) FROM booking_events WHERE booking_id="+guestID+" AND status='cancelled'"),'1');
+        console.log("Customer panel, ownership checks, mobile layout, live acceptance and cancellation passed");
         await call('Network.setCookie',{url:base,name:'kekezi_session',value:host.split('=')[1]});
         await call('Page.navigate',{url:base+'/host'});
         await waitFor(()=>js('document.querySelector("#open-pending-bookings-card") && document.readyState==="complete"'));
@@ -436,10 +469,54 @@ try {
         await waitFor(()=>registrationId);
         const mockPush=body=>call("ServiceWorker.deliverPushMessage",{origin:base,registrationId,data:JSON.stringify({url:"/host#stay-"+b.id,body,eventId:21})});
         const notices=()=>js('navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(ns=>ns.map(n=>[n.body,n.data]))');
+        await waitFor(()=>js('!document.querySelector("#device-status").textContent.includes("Checking")'));
+        assert.ok(await js('!document.querySelector("#device-status").textContent.includes("registration confirmed")'));
+        if(testVapid){
+            // Simulate browser subscription material on this page only. No booking
+            // is created until the synthetic endpoint has been removed.
+            assert.ok(await js(`(async()=>{
+                const reg=await navigator.serviceWorker.ready;
+                const pair=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+                const encode=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+                const keys={p256dh:encode(await crypto.subtle.exportKey("raw",pair.publicKey)),auth:encode(crypto.getRandomValues(new Uint8Array(16)))};
+                let local=null, failOnce=true;
+                const original=window.fetch;
+                window.fetch=(url,opts)=>{
+                    if(failOnce && url==="/host/subscription"){
+                        failOnce=false;
+                        return Promise.resolve(new Response("",{status:503}));
+                    }
+                    return original(url,opts);
+                };
+                reg.pushManager.getSubscription=async()=>local;
+                reg.pushManager.subscribe=async options=>local={
+                    options,endpoint:"https://fcm.googleapis.com/fcm/send/isolated-browser-test",
+                    keys,unsubscribe:async()=>{local=null;return true;}
+                };
+                window.restoreDevice=()=>{
+                    window.fetch=original;
+                    delete reg.pushManager.getSubscription;
+                    delete reg.pushManager.subscribe;
+                };
+                return Notification.permission==="granted" && reg.scope===location.origin+"/";
+            })()`));
+            await js('document.querySelector("#subscribe").click()');
+            await waitFor(()=>js('document.querySelector("#device-status").textContent.includes("503") && document.querySelector("#test-push").disabled'));
+            assert.equal(sql("SELECT count(*) FROM push_subscriptions"),"0");
+            await js('document.querySelector("#subscribe").click()');
+            await waitFor(()=>js('document.querySelector("#device-status").textContent.includes("Server registration confirmed") && !document.querySelector("#test-push").disabled'));
+            assert.equal(sql("SELECT count(*) FROM push_subscriptions s JOIN users u ON u.id=s.user_id WHERE u.role='host'"),"1");
+            await js('document.querySelector("#subscribe").click()');
+            await waitFor(()=>js('document.querySelector("#device-status").textContent.includes("disabled on this device")'));
+            assert.equal(sql("SELECT count(*) FROM push_subscriptions"),"0");
+            await js("restoreDevice()");
+            console.log("Simulated PushManager, failed registration, PostgreSQL host persistence and unsubscribe passed");
+        }
         await mockPush("First delivery");
         await waitFor(async()=>(await notices()).length===1);
+        await waitFor(()=>js('document.querySelector("#delivery-status").textContent.includes("confirmed notification display")'));
         await mockPush("Duplicate");
-        await delay(600);
+        await waitFor(()=>js('document.querySelector("#delivery-status").textContent.includes("suppressed")'));
         assert.deepEqual(await notices(),[["First delivery","/host#stay-"+b.id]]);
         await js("navigator.serviceWorker.ready.then(r=>r.getNotifications()).then(ns=>ns.forEach(n=>n.close()))");
         console.log("Edge simulated service worker push notification, deep link target and duplicate suppression passed");
@@ -489,7 +566,7 @@ try {
         await js('document.querySelector("#host-list-close").click()');
         await js('location.hash="stay-'+live.id+'"');
         await waitFor(()=>js('document.querySelector("#stay-'+live.id+'").open'));
-        await request('/host/bookings/'+live.id+'/cancel',303,new URLSearchParams(),host);
+        await request('/my-stay/'+live.id+'/cancel',303,new URLSearchParams({status:"confirmed"}),guest);
         await waitFor(()=>state(live.id,"cancelled"));
         await waitFor(()=>calendarState("available"));
         await call("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});

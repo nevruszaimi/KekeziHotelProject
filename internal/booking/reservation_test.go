@@ -51,6 +51,7 @@ func TestReservationHTTP(t *testing.T) {
 	challenge(401, "requires_password")
 	payload.Password = "test-password"
 	payload.ConfirmPassword = payload.Password
+	t.Setenv("BREVO_API_KEY", "")
 	t.Setenv("SMTP_ADDR", "")
 	payload.GuestPhone = "invalid"
 	post(400, "")

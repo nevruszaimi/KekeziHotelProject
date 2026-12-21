@@ -62,11 +62,28 @@ SELECT to_regclass('push_subscriptions'), to_regclass('booking_events');
 
 Start the new binary once on staging. Startup AutoMigrate adds users.verified_at, bookings.expires_at, rooms.gallery, rooms.beds and rooms.area and creates or updates hotels, verifications, booking_events, push_subscriptions and push_deliveries. These retain display settings and order, single-use proof, decision history and notification retries across restarts. Check the resulting schema, host login, room edits and booking smoke flow before production approval. PostgreSQL DDL can take locks. Keep the backup and binary together. For rollback stop writes, reconcile any new bookings and deliveries and restore a validated snapshot under operator supervision. Old binaries do not understand verifying inventory.
 
-No historical decisions are synthesized. Previous pending rows without expiry stay held until the host decides. Existing customer accounts with null verified_at must request a verification code on sign-in. Configure SMTP before switching over. The designated host uses the existing password login. Configure its account separately from customer registration.
+No historical decisions are synthesized. Previous pending rows without expiry stay held until the host decides. Existing customer accounts with null verified_at must request a verification code on sign-in. Configure Brevo or SMTP before switching over. The designated host uses the existing password login. Configure its account separately from customer registration.
 
 ## Email and booking holds
 
-### Real local delivery from a personal account
+### Brevo HTTPS delivery on Render
+
+Set the following environment variables on the Go web service. Keep credentials in the service's secret settings and out of Git, browser code and logs. The application reads its process environment at runtime.
+
+| Variable | Required for Brevo | Purpose |
+| --- | --- | --- |
+| `BREVO_API_KEY` | Yes | Secret Brevo API key with transactional sending permission |
+| `PUBLIC_URL` | Yes | Canonical public HTTPS origin without a path, query or fragment |
+| `SMTP_FROM` | Yes | Bare email address authorized as a sender in Brevo |
+| `SMTP_FROM_NAME` | Optional | Display name shared by both transports |
+
+With a nonblank key, verification codes, resends and reservation messages use [Brevo's transactional API](https://developers.brevo.com/reference/send-transac-email) over HTTPS at `POST https://api.brevo.com/v3/smtp/email`. The SMTP host, username and password are ignored. Use a sender verified in the same Brevo account. Restart the service after changing its environment. The startup log identifies the selected transport without validating live credentials.
+
+A failed API request never triggers an automatic SMTP send. The API client has a 12-second timeout and refuses redirects. Customers can request another verification code after the existing cooldown. Reservation failures use the existing persistent retry schedule, including HTTP 429 and server errors. A 401 or 403 warrants checking credentials and sending permissions. API acceptance cannot establish inbox delivery. Check the provider's transactional logs for delivery and bounce status.
+
+### Local Gmail or other SMTP delivery
+
+Leave `BREVO_API_KEY` unset or blank in your local shell or GoLand configuration to use SMTP. The SMTP settings below apply only to this mode.
 
 Use the outgoing provider of the **sender**. Yahoo, Outlook, Proton Mail and Vivaldi customer inboxes require no server configuration. Each signup uses its own submitted guest email as the SMTP envelope recipient and To header. Resends use the saved unverified customer address. The sender is never a fallback recipient. HOST_EMAIL selects the administrator login independently. Use different addresses for the host and test customers. The From address will be visible to recipients.
 
@@ -110,8 +127,8 @@ To move to a business mailbox, replace SMTP_ADDR, SMTP_USER, SMTP_PASSWORD and S
 
 1. Open the exact PUBLIC_URL on the computer running the Go server. Use /login registration or the room reservation dialog and enter one customer address. Sign out between tests. Never enter the sender app password on the website.
 2. Check the recipient inbox and spam folder. Confirm the From and To headers. Enter the newest six-digit code in the browser where you registered. If you switched browsers, sign in to restore the pending account.
-3. Verify the customer can sign in or see the pending ticket. A second use of the code must fail. Repeat for each recipient provider. Successful SMTP submission means the relay accepted the message. Inbox placement and subsequent bounces require checking the real mailboxes.
-4. If delivery fails, check the sender's SMTP settings and retry at /verify after one minute. No automatic verification or alternate recipient is used. Resending requires a signed verification cookie.
+3. Verify the customer can sign in or see the pending ticket. A second use of the code must fail. Repeat for each recipient provider. Successful submission means the provider accepted the message. Inbox placement and subsequent bounces require checking the real mailboxes.
+4. If delivery fails, check the selected provider and sender settings and retry at /verify after one minute. No automatic verification or alternate recipient is used. Resending requires a signed verification cookie.
 
 A local list rejects known temporary email domains and their subdomains on customer signup and resend. It is not an exhaustive list. Limits per peer address per ten minutes are 10 signup attempts, 20 password-based login attempts, 60 reservation attempts, 15 verification attempts and 6 resends. A separate one-minute cooldown applies to each account. Automated tests in smoke.mjs always override the mail settings with an authenticated loopback receiver and never contact real inboxes.
 
@@ -122,6 +139,10 @@ Sign up from the booking dialog or the login page. Existing guests can switch to
 Only a keyed, account-specific digest of the six-digit code is stored. A signed HttpOnly cookie identifies the pending account for one hour. Sign in again if the cookie expires. Each account allows six code attempts per ten minutes. Verification consumes the challenge once and rechecks room inventory in the same transaction. A booking signup holds nights for 15 minutes. Resend at /verify rotates the code after a one-minute cooldown without extending inventory. Codes expire in 15 minutes. Mail failures support manual resend. Monitor SMTP failures and avoid logging request bodies. In-memory limits use the immediate peer address over ten minutes. A shared proxy can pool these limits across guests. Test the actual ingress before rollout.
 
 Pending approval holds nights for 24 hours. Availability ignores elapsed holds immediately. A worker marks expired records roughly every 30 seconds. Accepted and confirmed stays hold nights until cancelled. Declined, expired and cancelled records remain in history. Guest check-out is exclusive. Manual blocks include the last blocked night.
+
+## My Reservations
+
+Open the side menu after signing in and choose **My Reservations**. The list and ticket pages listen for changes to the signed-in customer's bookings. The cancel action is available for accepted or confirmed stays through the local check-in date. For a pending request or a stay that has already passed its check-in date, contact the hotel. The server rechecks ownership, status and dates under the existing room and booking locks.
 
 ## Host dashboard
 
@@ -135,11 +156,21 @@ The Go server keeps one dedicated PostgreSQL session listening on kekezi_invento
 
 Startup AutoMigrate creates the additive reservation_mails table with event_id as primary key, attempts and indexed next_attempt. Back up and review staging before a production rollout. No historical events are queued. Roll back with the previous binary after stopping workers and reviewing pending deliveries. Keep the table for reconciliation. No changes to existing customer or booking records are needed.
 
-A submitted request and each subsequent decision queue a customer email to the verified account and one push per subscribed host device. Unverified holds and their expiry do not send reservation notifications. Configure the existing SMTP variables and PUBLIC_URL. The email links to /my-stay. A transport failure leaves the committed booking intact. Both queues retry with exponential backoff, up to six attempts, and suppress obsolete retries. Check reservation_mails and push_deliveries for attempts >= 6. Investigate delivery before replaying exhausted jobs. A crash after provider acceptance can cause a retry. Email uses a stable Message-ID and the service worker remembers the latest event ID for each stay in browser cache. These measures cannot guarantee exactly-once delivery.
+A submitted request and each subsequent decision queue a customer email to the verified account and one push per subscribed host device. Unverified holds and their expiry do not send reservation notifications. Configure Brevo or SMTP and PUBLIC_URL. The email links to /my-stay. A transport failure leaves the committed booking intact. Both queues retry with exponential backoff, up to six attempts, and suppress obsolete retries. Check reservation_mails and push_deliveries for attempts >= 6. Investigate delivery before replaying exhausted jobs. A crash after provider acceptance can cause a retry. Reservation retries reuse a stable SMTP Message-ID or Brevo idempotency key. Provider deduplication is time-limited. The service worker remembers the latest event ID for each stay in browser cache. These measures cannot guarantee exactly-once delivery.
 
 ## Install and enable notifications
 
 Serve /sw.js at the origin root over HTTPS and serve /static/hotel.webmanifest and both PNG icons from the same origin. Install from a supporting browser's menu or the install button when offered. On iOS or iPadOS 16.4 or later use Share, Add to Home Screen, open the installed app and sign in. In Settings choose Enable notifications, then grant permission. Disable from that device to unsubscribe. Browser and OS settings can suppress delivery. See [WebKit Home Screen push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) and [MDN installation guidance](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+### Troubleshooting a missing host alert
+
+1. Check the server startup log for `push worker started` and aggregate device, queued and exhausted counts. A disabled worker prints the configuration issue without credentials. Confirm the same VAPID pair is supplied to all Render instances. A local key file does not configure Render.
+2. On the intended device, open Host → Settings. Enable notifications and wait for **Server registration confirmed**. Permission alone does not enroll the device. The server logs a numeric device ID after persistence. Retry registration after a key change, or disable and re-enable on that device.
+3. Choose **Send test notification**. This rate-limited test sends only to the current host’s saved device and bypasses booking creation. Look for `event=0` in the server log. A 2xx response means provider acceptance. The open dashboard receives a separate display result from the service worker. Check browser and OS permission settings if that result never arrives.
+4. Submit a real request from a separate customer account and complete verification. A staging log with zero devices means no queue recipients were available. Staging happens inside the transaction. A worker claim confirms a committed job. Match numeric event and device IDs to provider status. Check VAPID settings for 401/403. A 404/410 removes that subscription. Retry and obsolete-event logs distinguish transient failures from superseded jobs. A sleeping service cannot process retries until it wakes.
+5. Close the installed PWA normally and repeat with the screen locked. Confirm the alert opens the expected protected reservation. Use a separate test environment and avoid sharing raw subscription payloads, endpoint URLs, account details or credentials.
+
+### Key setup
 
 Generate a stable P-256 VAPID pair once in a private directory outside the web root. This optional Node command writes a new local file without printing the keys. Restrict its ACL on Windows. Import its values into the server secret store and keep the private key out of the browser, logs and Git.
 

@@ -10,6 +10,7 @@ import (
 )
 
 func TestVerificationMailConfiguration(t *testing.T) {
+	t.Setenv("BREVO_API_KEY", "")
 	for k, v := range map[string]string{"SMTP_FROM": "sender@example.org", "SMTP_FROM_NAME": "Hotel SS KEKEZI", "SMTP_ADDR": "smtp.example.org:587", "SMTP_USER": "identity", "SMTP_PASSWORD": "local-test", "PUBLIC_URL": "http://127.0.0.1:8080"} {
 		t.Setenv(k, v)
 	}
@@ -38,6 +39,7 @@ func TestVerificationMailConfiguration(t *testing.T) {
 }
 
 func TestVerificationDiagnostics(t *testing.T) {
+	t.Setenv("BREVO_API_KEY", "")
 	var out bytes.Buffer
 	old := log.Writer()
 	log.SetOutput(&out)

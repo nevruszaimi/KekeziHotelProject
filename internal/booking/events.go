@@ -1,6 +1,7 @@
 package booking
 
 import (
+	"log"
 	"time"
 
 	"KekeziHotelProject/internal/models"
@@ -15,7 +16,8 @@ func recordEvent(tx *gorm.DB, id uint, status string) error {
 		return err
 	}
 	// PostgreSQL delivers this signal only after the enclosing transaction commits.
-	if err := notifyInventory(tx); err != nil {
+	// Route the invalidation to the owning customer and the host only.
+	if err := tx.Exec("SELECT pg_notify('kekezi_inventory',user_id::text) FROM bookings WHERE id=?", id).Error; err != nil {
 		return err
 	}
 	if status == "verifying" {
@@ -33,7 +35,11 @@ func recordEvent(tx *gorm.DB, id uint, status string) error {
 	if err := tx.Create(&models.ReservationMail{EventID: event.ID, NextAttempt: time.Now()}).Error; err != nil {
 		return err
 	}
-	return tx.Exec("INSERT INTO push_deliveries (event_id,subscription_id,next_attempt,attempts) SELECT ?,id,now(),0 FROM push_subscriptions", event.ID).Error
+	jobs := tx.Exec("INSERT INTO push_deliveries (event_id,subscription_id,next_attempt,attempts) SELECT ?,id,now(),0 FROM push_subscriptions", event.ID)
+	if jobs.Error == nil {
+		log.Printf("push event=%d staged devices=%d (pending commit)", event.ID, jobs.RowsAffected)
+	}
+	return jobs.Error
 }
 func notifyInventory(tx *gorm.DB) error { return tx.Exec("NOTIFY kekezi_inventory").Error }
 

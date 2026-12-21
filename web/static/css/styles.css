@@ -1400,6 +1400,7 @@ body:has(.hotel-showcase) .site-header {
 }
 
 .stay-actions {
+    flex-wrap: wrap;
     display: flex;
     gap: 8px;
 }
@@ -1409,6 +1410,19 @@ body:has(.hotel-showcase) .site-header {
     font-size: 0.85rem;
 }
 
+#reservations .stay-actions form { margin: 0; }
+#reservations .stay-actions :is(a,button) { min-height: 44px; display:inline-flex; align-items:center; }
+#reservations .stay-card-top { flex-wrap: wrap; }
+#reservations .stay-status.status-accepted, #reservations .stay-status.status-confirmed { background:#dcefe3; color:#185339; }
+#reservations .stay-status.status-pending { background:#f7e8c8; color:#754509; }
+#reservations .stay-status.status-cancelled, #reservations .stay-status.status-declined { background:#fae4df; color:#882e20; }
+#stay-feedback { margin-block: 12px; }
+@media (max-width:520px) {
+    #reservations .stay-actions { width:100%; }
+    #reservations .stay-actions form { order:1; width:100%; }
+    #reservations .stay-actions :is(a,button) { flex:1; justify-content:center; white-space:nowrap; }
+    #reservations .stay-actions button { width:100%; }
+}
 .stay-empty {
     align-items: flex-start;
 }

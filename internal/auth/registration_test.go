@@ -12,6 +12,7 @@ import (
 
 func TestRegistrationWithoutSMTP(t *testing.T) {
 	t.Chdir("../..")
+	t.Setenv("BREVO_API_KEY", "")
 	t.Setenv("SMTP_ADDR", "")
 	t.Setenv("PUBLIC_URL", "http://localhost:8080")
 	t.Setenv("SMTP_FROM", "sender@example.test")
