@@ -261,14 +261,11 @@ Cancellation and decline remove the stay from subsequent snapshots.
   are still possible. For stronger coordination, use an approved connectivity
   agreement and adapt its events to the same room transaction.
 
-## Travel assistance
+## Visitor information
 
-/city links to four server-rendered visitor guides. Select stops and press
-Start nearby tips over HTTPS. Proximity uses approximate straight-line distance,
-not road navigation. Coordinates are evaluated in the browser without storage
-or server transmission. Stop, leaving the page or hiding the tab ends the watch.
-No background geofencing or arrival tracking is provided. Map and guide links
-open external services only when selected.
+`/city` lists Gjirokastër guides and neighbourhood notes. `/contact` shows guest FAQs and arrival information. Set Phone and Public email in the host Settings to publish them on the Contact page.
+
+The retained archive image `web/static/images/tepelene.jpg` is by [Aktron](https://commons.wikimedia.org/wiki/File%3ATepelen%C3%AB%2C_cesta_do_m%C4%9Bsta.jpg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is no longer displayed in the city guide.
 
 ## Checks
 

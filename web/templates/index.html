@@ -13,7 +13,12 @@
             crossorigin=""
     />
     <meta name="theme-color" content="#3a2c22">
-    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="/static/images/hotel-logo-dark-64.png">
+    <link rel="icon" type="image/png" sizes="64x64" media="(prefers-color-scheme: dark)" href="/static/images/hotel-logo-white-64.png">
+    <link rel="apple-touch-icon" type="image/png" sizes="180x180" href="/static/images/hotel-logo-white-180.png">
+    <meta name="apple-mobile-web-app-title" content="Hotel SS KEKEZI">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     {{if not .Preview}}<link rel="manifest" href="/static/hotel.webmanifest">
     <script defer src="/static/js/install.js"></script>{{end}}
 <link rel="stylesheet" href="/static/css/experience.css">
@@ -57,6 +62,7 @@
         <a href="/" class="active">Home</a>
         <a href="/rooms">Rooms</a>
         <a href="/city">City &amp; Places</a>
+        <a href="/contact">Contact</a>
         {{if .LoggedIn}}
         {{if .IsHost}}
         <a href="/host">Dashboard</a>
@@ -276,7 +282,7 @@
                 <h2>Hotel Location &amp; Directions</h2>
             </div>
             <p class="direction-copy">
-                See where the hotel sits on the map, or toggle the recommended approach route when you are ready to head over. You can also <a href="/city#travel">choose nearby travel tips</a> for the journey.
+                See where the hotel sits on the map, or toggle the recommended approach route when you are ready to head over. For help before arrival, <a href="/contact">contact the hotel</a>.
             </p>
 
             <button type="button" id="get-directions-btn" class="btn-primary" aria-controls="direction-panel" aria-expanded="false">

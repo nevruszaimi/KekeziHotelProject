@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Contact &amp; guest questions | {{.Hotel.Name}}</title>
+    <meta name="description" content="Contact {{.Hotel.Name}} in Gjirokastër for arrival directions, reservation help and practical information for your stay.">
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <link rel="stylesheet" href="/static/css/rooms.css" />
+    <meta name="theme-color" content="#3a2c22">
+    <link rel="icon" type="image/png" sizes="64x64" href="/static/images/hotel-logo-dark-64.png">
+    <link rel="icon" type="image/png" sizes="64x64" media="(prefers-color-scheme: dark)" href="/static/images/hotel-logo-white-64.png">
+    <link rel="apple-touch-icon" type="image/png" sizes="180x180" href="/static/images/hotel-logo-white-180.png">
+    <meta name="apple-mobile-web-app-title" content="Hotel SS KEKEZI">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    {{if not .Preview}}<link rel="manifest" href="/static/hotel.webmanifest">
+    <script defer src="/static/js/install.js"></script>{{end}}
+<link rel="stylesheet" href="/static/css/experience.css">
+    <link rel="stylesheet" href="/static/css/public.css">
+    <script defer src="/static/js/public.js"></script>
+</head>
+<body class="guest contact">
+<header class="site-header">
+    <div class="container header-inner">
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img" />
+        </a>
+
+        <button
+                type="button"
+                class="menu-toggle"
+                id="nav-drawer-toggle"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="nav-drawer"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </div>
+</header>
+
+<div class="nav-drawer-backdrop" id="nav-drawer-backdrop" hidden></div>
+
+<aside class="nav-drawer" id="nav-drawer" aria-label="Site navigation" aria-hidden="true">
+    <div class="nav-drawer-head">
+        <a href="/" class="brand brand-logo-link" aria-label="{{.Hotel.Name}}">
+            <img src="/static/images/hotel-logo-dark.png" alt="{{.Hotel.Name}} logo" class="brand-logo-img logo-dark" />
+        </a>
+        <button type="button" class="nav-drawer-close" id="nav-drawer-close" aria-label="Close navigation menu">&times;</button>
+    </div>
+
+    <nav class="nav-drawer-links">
+        <a href="/">Home</a>
+        <a href="/rooms">Rooms</a>
+        <a href="/city">City &amp; Places</a>
+        <a href="/contact" aria-current="page" class="active">Contact</a>
+        {{if .LoggedIn}}
+        {{if .IsHost}}
+        <a href="/host">Dashboard</a>
+        {{else}}
+        <a href="/my-stay">My Reservations</a>
+        {{end}}
+        <form method="POST" action="/logout" class="drawer-logout-form">
+            <button type="submit">Logout</button>
+        </form>
+        {{else}}
+        {{if not .Preview}}<a href="/login">Login</a>{{end}}
+        {{end}}
+    </nav>
+</aside>
+
+<main class="container contact-page">
+    <section class="panel contact-intro">
+        <div>
+            <span class="chapter">Guest enquiries</span>
+            <h1>Contact {{.Hotel.Name}}</h1>
+            <p>{{.Hotel.Intro}}</p>
+            <p>For help with an existing stay, please include your reservation reference and arrival date when you contact us.</p>
+            <div class="hero-actions">
+                <a class="btn-primary" href="/rooms">Check rooms and dates</a>
+                {{if .IsHost}}<a class="btn-outline" href="/host">Dashboard</a>
+                {{else if .LoggedIn}}<a class="btn-outline" href="/my-stay">My Reservations</a>
+                {{else if not .Preview}}<a class="btn-outline" href="/login">Sign in to manage a stay</a>{{end}}
+            </div>
+        </div>
+        <address>
+            <strong>{{.Hotel.Name}}</strong>
+            {{.Hotel.Address}}
+            <a href="/#hotel-map">Map and arrival directions ↗</a>
+            {{with .Hotel.Phone}}<a href="tel:{{.}}">{{.}}</a>{{else}}<span>Phone number not yet published</span>{{end}}
+            {{with .Hotel.Email}}<a href="mailto:{{.}}">{{.}}</a>{{else}}<span>Email address not yet published</span>{{end}}
+            {{if and .IsHost (or (not .Hotel.Phone) (not .Hotel.Email))}}<a href="/host">Add missing contact details in Settings</a>{{end}}
+        </address>
+    </section>
+    <section class="panel faq-panel" aria-labelledby="questions">
+        <span class="chapter">Before you arrive</span>
+        <h2 id="questions">Frequently asked questions</h2>
+        <div class="faq-list">
+            <details class="faq-item" open>
+                <summary>What are the check-in and check-out times?</summary>
+                <p>Check-in {{.Hotel.CheckIn}} · Check-out {{.Hotel.CheckOut}}. Please mention late arrivals in your request.</p>
+            </details>
+            <details class="faq-item">
+                <summary>Is breakfast included?</summary>
+                <p>Yes. Daily breakfast is included with every room reservation at no extra charge.</p>
+            </details>
+            <details class="faq-item">
+                <summary>How do I make a reservation?</summary>
+                <p><a href="/rooms">Choose a room</a>, enter your dates and guest count, then review the total and submit your request. New guests have 15 minutes to verify their email. The host then has up to 24 hours to review the request. Check your reservation status before travelling.</p>
+            </details>
+            <details class="faq-item">
+                <summary>Can I change or cancel a reservation?</summary>
+                <p>Sign in and open My Reservations. If cancellation is available, select the reservation and confirm cancellation. For other changes, contact the hotel with your reference.</p>
+                {{with .Hotel.Policies}}<p>{{.}}</p>{{end}}
+            </details>
+            <details class="faq-item">
+                <summary>Is parking available?</summary>
+                <p>Yes, the hotel offers free on-site parking.</p>
+            </details>
+            <details class="faq-item">
+                <summary>How can I reach the hotel?</summary>
+                <p>Our address is {{.Hotel.Address}}. Open the <a href="/#hotel-map">hotel map</a> to see the recommended approach before driving into the old town.</p>
+            </details>
+        </div>
+    </section>
+</main>
+<footer class="site-footer"><div class="container footer-inner">
+    <span>{{.Hotel.Name}}</span><a href="/city">Explore Gjirokastër</a>
+</div></footer>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -230,6 +230,10 @@ func main() {
 		http.NotFound(w, r)
 	})
 
+	mux.HandleFunc("GET /contact", func(w http.ResponseWriter, r *http.Request) {
+		renderTemplate(w, r, "contact.html", buildNavData(r), 200)
+	})
+
 	mux.HandleFunc("GET /city", func(w http.ResponseWriter, r *http.Request) {
 		data := buildNavData(r)
 		data.Guides = catalog.Guides()

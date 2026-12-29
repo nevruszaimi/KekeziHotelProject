@@ -91,7 +91,7 @@ try {
         assert.equal(r.status,status,path.split('/')[1]+' HTTP '+r.status);
         return r;
     }
-    for(const page of ['/','/rooms','/rooms/standard-double-room','/city','/city/gjirokaster-castle','/city/old-bazaar','/city/zekate-house','/city/tepelene','/login']){
+    for(const page of ['/','/rooms','/rooms/standard-double-room','/city','/city/gjirokaster-castle','/city/old-bazaar','/city/zekate-house','/contact','/login']){
         assert.match(await (await request(page)).text(),/<\/html>/);
     }
     await request('/host',303);
@@ -328,7 +328,7 @@ try {
             await call('Page.navigate',{url:base+path});
             await waitFor(()=>js('location.pathname==="'+path+'" && document.readyState==="complete" && !!document.querySelector("#nav-drawer-toggle")'));
             assert.ok(await js('document.documentElement.scrollWidth<=innerWidth+1'),path+" overflow");
-            if(process.env.PUBLIC_SCREENSHOTS && ["/","/rooms","/rooms/"+slug,"/city/old-bazaar","/city/tepelene","/city/zekate-house","/city/gjirokaster-castle"].includes(path)){
+            if(process.env.PUBLIC_SCREENSHOTS && ["/","/rooms","/rooms/"+slug,"/city/old-bazaar","/contact","/city/zekate-house","/city/gjirokaster-castle"].includes(path)){
                 await delay(750);
                 const width=await js("innerWidth");
                 const shot=await call("Page.captureScreenshot",{format:"jpeg",quality:78,clip:{x:0,y:0,width,height:812,scale:width > 800 ? .42 : .7}});
@@ -400,22 +400,19 @@ try {
             assert.ok(await js('[...document.querySelectorAll(".room-card")].every(card=>!card.textContent.includes("€"))'));
             await js('document.querySelector(".js-open-amenities").click()');
             assert.equal(await js('document.querySelector("#amenities-modal").hidden'),false);
-            for(const guide of ["old-bazaar","gjirokaster-castle","zekate-house","tepelene"]){
+            for(const guide of ["old-bazaar","gjirokaster-castle","zekate-house"]){
                 await publicPage("/city/"+guide);
                 assert.ok(await js('document.querySelector(".guide-photo img").naturalWidth>0'));
                 assert.ok(await js(`JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent).name===document.querySelector("h1").textContent && document.querySelector('meta[name=description]').content.length>20 && document.querySelector(".hero-actions a").pathname==="/rooms"`),guide);
             }
+            await publicPage("/city");
+            assert.ok(await js('!document.querySelector("#travel") && document.querySelector(".city-notes").textContent.includes("Skenduli")'));
+            await publicPage("/contact");
+            assert.ok(await js(`document.querySelector('.nav-drawer a[href="/contact"]') && document.querySelector('address a[href="tel:555"]') && !!document.querySelector('address a[href="mailto:info@example.test"]')`));
+            assert.ok(await js('document.querySelector("details:nth-child(2) summary").click(); document.querySelector("details:nth-child(2)").open'));
             console.log("Public pages passed at",width);
         }
         await call("Emulation.clearDeviceMetricsOverride");
-        await call('Browser.grantPermissions',{origin:base,permissions:['geolocation']});
-        await call('Emulation.setGeolocationOverride',{latitude:40.0743,longitude:20.1381,accuracy:15});
-        await call('Page.navigate',{url:base+'/city'});
-        await waitFor(()=>js('document.querySelector("#travel-toggle") && document.readyState==="complete"'));
-        await js('document.querySelector("#travel-toggle").click()');
-        await waitFor(()=>js('document.querySelector("#travel-tips").textContent.includes("Test Lodge")'));
-        await js('document.querySelector("#travel-toggle").click()');
-        assert.equal(await js('document.querySelector("#travel-tips").textContent'),'');
         await call('Page.navigate',{url:base+'/rooms'});
         await waitFor(()=>js('document.querySelector(".js-open-booking") && document.readyState==="complete"'));
         await js('document.querySelector(".js-open-booking").click()');

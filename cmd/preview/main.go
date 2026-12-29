@@ -108,6 +108,10 @@ func main() {
 		log.Fatal(err)
 	}
 
+	if err := renderToFile("contact.html", filepath.Join(outDir, "contact", "index.html"), nav); err != nil {
+		log.Fatal(err)
+	}
+
 	if err := renderToFile("city.html", filepath.Join(outDir, "city", "index.html"), nav); err != nil {
 		log.Fatal(err)
 	}

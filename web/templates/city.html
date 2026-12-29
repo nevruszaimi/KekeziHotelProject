@@ -4,11 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{{with .Guide}}{{.Name}} visitor guide{{else}}Things to do in Gjirokastër{{end}} | {{.Hotel.Name}}</title>
- <meta name="description" content="{{with .Guide}}{{.Intro}}{{else}}Plan a castle walk, an evening in the Old Bazaar or a stop in Tepelenë on the way to {{.Hotel.Name}}.{{end}}">
+ <meta name="description" content="{{with .Guide}}{{.Intro}}{{else}}Explore the Old Bazaar, castle and historic houses of Gjirokastër from {{.Hotel.Name}}.{{end}}">
  <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/city.css" />
     <meta name="theme-color" content="#3a2c22">
-    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="/static/images/hotel-logo-dark-64.png">
+    <link rel="icon" type="image/png" sizes="64x64" media="(prefers-color-scheme: dark)" href="/static/images/hotel-logo-white-64.png">
+    <link rel="apple-touch-icon" type="image/png" sizes="180x180" href="/static/images/hotel-logo-white-180.png">
+    <meta name="apple-mobile-web-app-title" content="Hotel SS KEKEZI">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     {{if not .Preview}}<link rel="manifest" href="/static/hotel.webmanifest">
     <script defer src="/static/js/install.js"></script>{{end}}
 <link rel="stylesheet" href="/static/css/experience.css">
@@ -52,6 +57,7 @@
         <a href="/">Home</a>
         <a href="/rooms">Rooms</a>
         <a href="/city">City &amp; Places</a>
+        <a href="/contact">Contact</a>
         {{if .LoggedIn}}
         {{if .IsHost}}
         <a href="/host">Dashboard</a>
@@ -84,38 +90,35 @@
  <a class="guide-location" href="https://www.openstreetmap.org/?mlat={{.Lat}}&amp;mlon={{.Lon}}#map=16/{{.Lat}}/{{.Lon}}" rel="noopener noreferrer">View {{.Name}} on the map ↗</a>
  <p class="guide-plan">{{.Plan}}</p>
  <aside class="guide-tip"><h2>Before you go</h2><p>{{.Tip}}</p></aside>
- <p class="return-link">{{if eq .Slug "tepelene"}}Continuing south?{{else if eq .Slug "gjirokaster-castle"}}Follow the castle lanes back through the bazaar.{{else if eq .Slug "zekate-house"}}Look for the same timber details as you return to the old town.{{else}}Make the bazaar your starting point.{{end}} <a href="/#plan-title">Plan your stay at {{$.Hotel.Name}}</a></p>
+ <p class="return-link">{{if eq .Slug "gjirokaster-castle"}}Follow the castle lanes back through the bazaar.{{else if eq .Slug "zekate-house"}}Look for the same timber details as you return to the old town.{{else}}Make the bazaar your starting point.{{end}} <a href="/#plan-title">Plan your stay at {{$.Hotel.Name}}</a></p>
  <p><a href="{{.Source}}" rel="noopener noreferrer">Local visitor information</a> &middot; <a href="/city">All guides</a></p>
  {{else}}
  <h1>Explore Gjirokastër</h1>
- <p class="lead">Choose a walk from {{.Hotel.Name}} or plan a stop on your way into town.</p>
+ <p class="lead">Start at the bazaar crossroads near {{.Hotel.Name}}. Look up for the castle clock tower, then follow the stone lanes into the residential quarters.</p>
  {{end}}
  <div class="hero-actions"><a class="btn-primary" href="/rooms">Check rooms and dates</a>
  <a class="btn-outline" href="/#hotel-map">Hotel directions</a></div>
  </div>
- <h2 class="chapter">Explore the region</h2>
+ <h2 class="chapter">Around the old town</h2>
  {{range .Guides}}
  {{if or (not $.Guide) (ne .Slug $.Guide.Slug)}}
  <article class="panel place-card" data-place="{{.Slug}}">
  {{template "landmark" .}}
- <div><small>{{if eq .Slug "tepelene"}}On the road{{else}}Gjirokastër{{end}}</small><h2>{{.Name}}</h2><p>{{.Intro}}</p>
+ <div><small>Gjirokastër</small><h2>{{.Name}}</h2><p>{{.Intro}}</p>
  <a class="btn-outline" href="/city/{{.Slug}}">Explore {{.Name}}</a></div></article>
  {{end}}{{end}}
  </section>
 
-    <aside class="side-panel">
-        <div class="direction-box">
-            <div class="direction-header">
-                <span class="dot"></span>
-                <h2>On the way</h2></div>
- <p class="direction-copy">Choose stops for nearby tips. Location stays in this tab. Keep the page visible. Switching away ends assistance.</p>
- <form id="travel">
- {{range .Guides}}<p><label><input type="checkbox" data-lat="{{.Lat}}" data-lon="{{.Lon}}" data-radius="{{.Radius}}" data-tip="{{.Tip}}" value="{{.Name}}" {{if and $.Guide (eq .Slug $.Guide.Slug)}}checked{{end}}> {{.Name}}</label></p>{{end}}
- <p><label><input type="checkbox" checked data-lat="{{.Hotel.Latitude}}" data-lon="{{.Hotel.Longitude}}" data-radius="3" data-tip="Use the marked approach on the hotel map for the final uphill streets." value="{{.Hotel.Name}}"> {{.Hotel.Name}}</label></p>
- <button type="button" class="btn-primary" id="travel-toggle">Start nearby tips</button>
- <p role="status" id="travel-status">No location requested.</p><div id="travel-tips" aria-live="polite"></div>
- </form>
- </div>
+    <aside class="panel city-notes" aria-labelledby="city-notes-title">
+        <span class="chapter">Beyond the bazaar</span>
+        <h2 id="city-notes-title">Another side of Gjirokastër</h2>
+        <h3>Obelisk of Education</h3>
+        <p>Pause at the viewpoint and pick out the layers of stone rooftops above the bazaar.</p>
+        <h3>Skenduli House &amp; the Ethnographic Museum</h3>
+        <p>Pair a visit to <a href="https://visit-gjirokastra.com/article/skenduli_house">Skenduli House</a> with the nearby museum. Look at the way rooms are furnished, then compare the interiors with those at <a href="/city/zekate-house">Zekate House</a>.</p>
+        <h3>Palorto &amp; Varosh</h3>
+        <p>Leave time for the quieter residential streets. Notice how the stone houses step up the hillside, with a different view between the gates at each turn.</p>
+        <a href="/contact">Ask the hotel about your visit →</a>
     </aside>
 </main>
 
@@ -127,7 +130,6 @@
 </footer>
 
 <script src="/static/js/app.js"></script>
-<script src="/static/js/travel.js"></script>
 </body>
 </html>
 
@@ -137,11 +139,11 @@
     <img src="/static/images/hotel-history.jpg" alt="The cobbled crossroads of Gjirokastër’s Old Bazaar">
     <figcaption>Gjirokastër · Old Bazaar</figcaption>
     {{else}}
-    <img src="/static/images/{{.Slug}}.jpg" alt="{{if eq .Slug "gjirokaster-castle"}}Clock tower at Gjirokastër Castle{{else if eq .Slug "zekate-house"}}The twin towers and façade of Zekate House{{else}}Tepelenë seen from the Vjosa valley{{end}}">
+    <img src="/static/images/{{.Slug}}.jpg" alt="{{if eq .Slug "gjirokaster-castle"}}Clock tower at Gjirokastër Castle{{else}}The twin towers and façade of Zekate House{{end}}">
     <figcaption>
     {{if eq .Slug "gjirokaster-castle"}}Castle clock tower · <a href="https://commons.wikimedia.org/wiki/File%3AClocktower_at_Gjirokastra_Castle%2C_Gjirokastra%2C_Albania.jpg">Christoph Strässler</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>
     {{else if eq .Slug "zekate-house"}}Zekate House · <a href="https://commons.wikimedia.org/wiki/File%3AGjirokast%C3%ABr_%E2%80%93_Zekate_House_01_%E2%80%93_front.jpg">Malenki</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
-    {{else}}Vjosa valley · <a href="https://commons.wikimedia.org/wiki/File%3ATepelen%C3%AB%2C_cesta_do_m%C4%9Bsta.jpg">Aktron</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>{{end}}
+    {{end}}
     </figcaption>
     {{end}}
 </figure>

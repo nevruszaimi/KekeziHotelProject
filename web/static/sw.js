@@ -1,5 +1,12 @@
-const cacheName = "kekezi-shell-v1";
-const assets = ["/static/offline.html", "/static/images/kekezi-192.png", "/static/images/kekezi-512.png"];
+const cacheName = "kekezi-shell-v2";
+const assets = [
+    "/static/offline.html",
+    "/static/images/hotel-logo-dark-192.png",
+    "/static/images/hotel-logo-dark-512.png",
+    "/static/images/hotel-logo-dark-64.png",
+    "/static/images/hotel-logo-white-64.png",
+    "/static/images/hotel-logo-white-180.png"
+];
 self.addEventListener("install", event => event.waitUntil(
     caches.open(cacheName).then(cache => cache.addAll(assets)).then(() => self.skipWaiting())
 ));

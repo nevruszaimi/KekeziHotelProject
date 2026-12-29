@@ -113,7 +113,6 @@
 .city .place-card .guide-photo,.city .place-card img {height:100%;border-radius:0;object-fit:cover}
 .city .place-card img {position:absolute;inset:0}
 .city .place-card figcaption {border-radius:0}
-.city[data-guide="tepelene"],[data-place="tepelene"] {--place:#32635e}
 .city[data-guide="zekate-house"],[data-place="zekate-house"] {--place:#79472b}
 .city[data-guide="gjirokaster-castle"],[data-place="gjirokaster-castle"] {--place:#43566a}
 .city .place-card small,.city .guide-location,.city .return-link a {color:var(--place,#814525)}
@@ -128,7 +127,10 @@
     .city .place-card img {height:100%}
 }
 .city .place-card h2 {margin-top:10px;font-size:1.8rem}
-.city #travel label {min-height:38px}
+.city-notes {align-self:start;border-top:3px solid var(--accent-brass)}
+.city-notes h3 {margin:1.6rem 0 .45rem;font:600 1.35rem/1.25 var(--font-serif)}
+.city-notes p {line-height:1.7;margin-bottom:1rem}
+.city-notes a,.contact main p a,.contact address a {text-decoration:underline;text-underline-offset:.2em;color:var(--brand-walnut)}
 @media(min-width:941px){
     .room_detail .main-layout {grid-template-columns:minmax(0,1.65fr) minmax(360px,1fr)}
     .room_detail .hotel-content:has(.room-slideshow-panel) {display:contents}
@@ -185,4 +187,19 @@
 @media(prefers-reduced-motion:reduce){
     html:has(body.guest),.guest * {scroll-behavior:auto!important}
     .guest .hotel-showcase,.guest .room-card:hover,.guest .place-card:hover {transform:none}
+}
+
+.contact-page {display:grid;gap:2rem;padding-block:clamp(2rem,5vw,5rem);overflow-wrap:anywhere}
+.contact-intro {display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:clamp(1.5rem,4vw,4rem);background:linear-gradient(125deg,#fffdf8,#f7ede0)}
+.contact-page .panel {padding:clamp(20px,4vw,48px);min-width:0}
+.contact-intro h1 {font:500 clamp(2rem,4vw,3.6rem)/1.08 var(--font-serif);margin:.6rem 0 1.2rem}
+.contact-intro p {line-height:1.7;margin-bottom:1rem;max-width:58ch}
+.contact-intro address {display:grid;gap:.65rem;font-style:normal;border-left:1px solid #d9c4ab;padding-left:2rem;min-width:0}
+.contact-intro address a {padding-block:.45rem}
+.contact-intro address strong {font:600 1.5rem var(--font-serif)}
+.contact-page summary:focus-visible {outline:2px solid var(--brand-walnut)}
+@media(max-width:800px){
+    .contact-intro {grid-template-columns:minmax(0,1fr)}
+    .contact-intro address {border:0;border-top:1px solid #d9c4ab;padding:1.5rem 0 0}
+    .contact-intro .hero-actions {display:grid}
 }

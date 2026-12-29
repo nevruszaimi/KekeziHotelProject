@@ -7,7 +7,12 @@
     <link rel="stylesheet" href="/static/css/styles.css" />
     <link rel="stylesheet" href="/static/css/rooms.css" />
     <meta name="theme-color" content="#3a2c22">
-    <link rel="apple-touch-icon" href="/static/images/kekezi-192.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="/static/images/hotel-logo-dark-64.png">
+    <link rel="icon" type="image/png" sizes="64x64" media="(prefers-color-scheme: dark)" href="/static/images/hotel-logo-white-64.png">
+    <link rel="apple-touch-icon" type="image/png" sizes="180x180" href="/static/images/hotel-logo-white-180.png">
+    <meta name="apple-mobile-web-app-title" content="Hotel SS KEKEZI">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <link rel="manifest" href="/static/hotel.webmanifest">
     <script defer src="/static/js/install.js"></script>
 <link rel="stylesheet" href="/static/css/experience.css">
@@ -37,6 +42,7 @@
         <a href="/">Home</a>
         <a href="/rooms">Rooms</a>
         <a href="/city">City &amp; Places</a>
+        <a href="/contact">Contact</a>
         {{if .LoggedIn}}
         {{if .IsHost}}
         <a href="/host">Dashboard</a>
